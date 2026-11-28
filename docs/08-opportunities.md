@@ -287,14 +287,28 @@ own project.
 | Transcript summaries | Needs caption access and a careful ToS reading (07); B5 gets most of the value without it |
 | Legacy `/c/` URL resolution | Pasting a video link already covers it with an official endpoint |
 
-## 7. Suggested next issues
+## 7. Issues
 
-If P1 is accepted, these are each one pull request and can merge in any order:
+Each issue is one pull request, and they can merge in any order.
 
-1. **G1** — Docs match the code (section 5).
-2. **A1 + A2** — Shorts canary, and the feed's "something is wrong" line (one PR: A2 is where
-   A1 reports).
-3. **C1** — Web app manifest and icons.
-4. **E1** — Muted words per channel.
-5. **B1** — Let old unwatched videos go.
-6. **D1** — Search the archive.
+| Issue | Items | Priority |
+| --- | --- | --- |
+| #50 | G1 — Docs match the code (section 5) | P1 |
+| #51 | A1 + A2 — Shorts canary, and the feed's "something is wrong" line | P1 |
+| #52 | C1 — Web app manifest and icons | P1 |
+| #53 | B1 — Let old unwatched videos go | P1 |
+| #54 | E1 — Muted words per channel | P1 |
+| #55 | D1 — Search the archive | P1 |
+| #56 | A3 — Mark a video as a Short by hand | P2 |
+| #57 | A4 + A6 — Quota count and health page | P2 |
+| #58 | A5 + D4 — Schedule and verify the backup; export | P2 |
+| #59 | B2 + B3 — Cap Saved; new since your last visit | P2 |
+| #60 | C2 + C3 — Timestamps, chapters, speed keys | P2 |
+| #61 | D2 + D5 — Watch history and monthly look back | P2 / P3 |
+| #62 | E2 + E4 — Dormant channels and channel groups | P2 / P3 |
+| #63 | E3 — Import from Google Takeout | P3 |
+| #64 | D3 — Personal notes on a video | P3 |
+| #65 | B5 — Description summaries | P3 |
+
+Not filed: **B4** (refresh twice a day) is a config decision to make from use, not a build;
+**A7** waits until RSS has been gone for good; **G2** is offered as optional inside #60.
