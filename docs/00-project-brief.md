@@ -19,6 +19,7 @@ on SQLite; deployed to Laravel Forge on MySQL, where the filesystem is wiped on 
 | [05-youtube-integration.md](05-youtube-integration.md) | RSS, Data API, quota, durations, Shorts, embed, IFrame API |
 | [06-implementation-plan.md](06-implementation-plan.md) | Phases 0–10, acceptance criteria, testing strategy |
 | [07-open-questions.md](07-open-questions.md) | Deferred ideas, accepted risks, settled decisions |
+| [08-opportunities.md](08-opportunities.md) | Failure modes, personas, and the prioritised list of what to build next |
 
 ## Status
 
