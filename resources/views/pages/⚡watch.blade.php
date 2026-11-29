@@ -702,21 +702,20 @@ new class extends Component
                     {{ $this->readingListItem->title }}
                 </flux:text>
 
-                <div id="calm-celebrate-ask" class="mt-6 flex flex-col gap-2">
-                    <flux:button id="calm-celebrate-done" variant="primary">
-                        {{ __('Mark as watched') }}
-                    </flux:button>
-
-                    <flux:button id="calm-celebrate-later" variant="subtle">
-                        {{ __('Not now') }}
-                    </flux:button>
-                </div>
+                <flux:text id="calm-celebrate-saving" class="mt-6 flex items-center justify-center gap-2">
+                    <flux:icon.arrow-path variant="micro" class="animate-spin" />
+                    {{ __('Marking it as watched in Personal Assistant') }}…
+                </flux:text>
 
                 <div id="calm-celebrate-saved" class="mt-6 hidden flex-col gap-2">
                     <flux:text>{{ __("Marked as watched. It's off your videos page.") }}</flux:text>
 
                     <flux:button :href="route('videos.index')" variant="primary" class="mt-2">
                         {{ __('Back to videos') }}
+                    </flux:button>
+
+                    <flux:button id="calm-celebrate-dismiss" variant="subtle">
+                        {{ __('Close') }}
                     </flux:button>
                 </div>
 
@@ -725,7 +724,11 @@ new class extends Component
                         {{ __("Personal Assistant didn't take it, so it's still on your list. Try again later.") }}
                     </flux:text>
 
-                    <flux:button id="calm-celebrate-close" variant="subtle" class="mt-2">
+                    <flux:button id="calm-celebrate-retry" variant="primary" class="mt-2">
+                        {{ __('Try again') }}
+                    </flux:button>
+
+                    <flux:button id="calm-celebrate-close" variant="subtle">
                         {{ __('Close') }}
                     </flux:button>
                 </div>
@@ -810,9 +813,23 @@ new class extends Component
             tick();
         };
 
-        // A reading list video ends here rather than in the countdown: it
-        // asks once per viewing, and leaving is up to you.
+        // A reading list video ends here rather than in the countdown, and
+        // finishing it is what marks it watched in Personal Assistant: once
+        // per viewing, with leaving still up to you.
         let celebrated = false;
+
+        const recordReadingList = async () => {
+            const saving = document.getElementById('calm-celebrate-saving');
+            const failed = document.getElementById('calm-celebrate-failed');
+
+            conceal(failed);
+            saving?.classList.replace('hidden', 'flex');
+
+            const saved = await $wire.markReadingListWatched();
+
+            saving?.classList.replace('flex', 'hidden');
+            reveal(document.getElementById(saved ? 'calm-celebrate-saved' : 'calm-celebrate-failed'));
+        };
 
         const showCelebration = () => {
             if (celebrated) {
@@ -821,11 +838,12 @@ new class extends Component
 
             celebrated = true;
             reveal(celebration);
+            recordReadingList();
         };
 
         const closeCelebration = () => conceal(celebration);
 
-        document.getElementById('calm-celebrate-later')?.addEventListener('click', closeCelebration);
+        document.getElementById('calm-celebrate-dismiss')?.addEventListener('click', closeCelebration);
         document.getElementById('calm-celebrate-close')?.addEventListener('click', closeCelebration);
         celebration?.addEventListener('click', (event) => {
             if (event.target === celebration) {
@@ -833,15 +851,12 @@ new class extends Component
             }
         });
 
-        const done = document.getElementById('calm-celebrate-done');
+        const retry = document.getElementById('calm-celebrate-retry');
 
-        done?.addEventListener('click', async () => {
-            done.setAttribute('disabled', '');
-
-            const saved = await $wire.markReadingListWatched();
-
-            document.getElementById('calm-celebrate-ask')?.classList.replace('flex', 'hidden');
-            reveal(document.getElementById(saved ? 'calm-celebrate-saved' : 'calm-celebrate-failed'));
+        retry?.addEventListener('click', async () => {
+            retry.setAttribute('disabled', '');
+            await recordReadingList();
+            retry.removeAttribute('disabled');
         });
 
         // Every way out of the countdown other than letting it finish.
