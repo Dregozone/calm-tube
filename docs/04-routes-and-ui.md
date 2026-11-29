@@ -796,12 +796,32 @@ Every course on Personal Assistant's reading list in one place, so spare time go
 - **Which items.** Those whose `category` is `Course`, compared case-insensitively and trimmed
   (`course` and ` Course ` count; `Courses` does not). They are usually ordinary websites, so
   nothing is embedded or played.
-- **Each card.** The title; the duration, from `estimated_duration`, which Personal Assistant
-  keeps in **minutes** and is shown as "6 h 30 m"; progress as a bar; the notes, if any; and
-  **Open course**, which opens the URL in a new tab (`rel="noopener"`).
-- **Order.** Courses in progress first, then Personal Assistant's priority
-  (`important × urgent`), then the list's own order. Anything at 90% or more goes in a
-  **Finished** group, collapsed until you open it.
+- **Pick up where you left off.** The page leads with one course, given room: the course in
+  progress you last updated, or with nothing started, the first one waiting ("Ready when you
+  are"). It has a large progress ring, how long is left of the estimate, when you last moved
+  it on, where you are up to, the notes, **Continue** (or **Start the course**) and **Update
+  progress**. A quiet line under it says how many courses are on the go, roughly how long is
+  left across them and how many are finished.
+- **Also on the go / Up next.** The other courses in progress, then the ones not started, as
+  cards: a progress ring, "40% done · 3 h 54 m left of 6 h 30 m", the bookmark if you saved
+  one, the notes clamped to three lines with More / Less, **Continue** or **Start**, and
+  **Update progress**. The duration comes from `estimated_duration`, which Personal Assistant
+  keeps in **minutes**.
+- **Notes.** Personal Assistant keeps them as rich-text HTML. `App\Support\ReadingListNotes`
+  takes the text out (paragraphs and line breaks become new lines, list items get a bullet, a
+  link keeps its address beside its words, scripts and styles are dropped), escapes it, and
+  adds back only line breaks and links to http(s) addresses. None of the original markup is
+  ever output.
+- **Update progress.** A modal with a ring that follows a 0–99% slider, quick 25 / 50 / 75 /
+  Finished (the done mark, 90%) chips, **Where you are up to** and **Link to that lesson**.
+  The percentage is sent to Personal Assistant (which only takes 0–99 and completes an item
+  itself) and kept here once it has; if it does not take it, the bookmark is still saved and
+  the page says so. The link and note are Calm Tube's own: **Continue** opens the saved
+  lesson instead of the course's front page (`rel="noopener"`, new tab). Only offered once
+  Personal Assistant is set up.
+- **Order.** Courses in progress first, the one you last updated leading, then Personal
+  Assistant's priority (`important × urgent`), then the list's own order. Anything at 90% or
+  more goes in a **Finished** group, collapsed until you open it.
 - **The copy.** Kept in `reading_list_courses`, filled by the same fetch as the videos page,
   so the two share the daily refresh, the refresh on opening a stale copy and the **Refresh**
   button (`App\Livewire\ReadingListPage`). When Personal Assistant does not answer, the line

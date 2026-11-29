@@ -181,12 +181,18 @@ case-insensitively and trimmed), as it last answered. Filled by the same refresh
 | `reading_list_id` | bigint | no | | Personal Assistant's id. Unique |
 | `title` | string | no | | |
 | `url` | text | yes | `null` | Opened in a new tab |
-| `notes` | text | yes | `null` | |
+| `notes` | text | yes | `null` | Rich-text HTML from Personal Assistant; shown as plain text by `App\Support\ReadingListNotes` |
+| `resume_url` | text | yes | `null` | **Calm Tube's own.** The lesson you were on; Continue opens it instead of `url` |
+| `resume_note` | string | yes | `null` | **Calm Tube's own.** Where you are up to, in your words |
+| `progress_recorded_at` | timestamp | yes | `null` | **Calm Tube's own.** When you last updated progress here |
 | `important` | tinyint | no | `0` | Priority is `important × urgent`, as in Personal Assistant |
 | `urgent` | tinyint | no | `0` | |
 | `estimated_minutes` | int | yes | `null` | Personal Assistant's `estimated_duration`, which is in minutes |
 | `percent_complete` | tinyint | no | `0` | 90 and over is finished |
 | `position` | int | no | `0` | The list's own order |
+
+A refresh updates rows by `reading_list_id` and never writes the three columns marked as Calm
+Tube's own, so they last as long as the course stays on the list.
 
 When the reading list was last refreshed is kept in the cache
 (`calm-tube.reading-list.refreshed_at`); a cleared cache only means the next visit refreshes it.
