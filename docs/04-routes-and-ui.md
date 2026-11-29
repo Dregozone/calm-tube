@@ -15,6 +15,7 @@ All app routes sit behind `auth`. Livewire 4 page components are registered with
 | GET | `/music` | `pages::music` | `music` |
 | GET | `/videos` | `pages::videos` | `videos.index` |
 | GET | `/courses` | `pages::courses` | `courses.index` |
+| GET | `/search` | `pages::search` | `search` |
 | GET | `/thumbnails/{video}` | `ThumbnailController` | `thumbnails.show` |
 | GET | `/avatars/{channel}` | `AvatarController` | `avatars.show` |
 | GET | `/music/{mix}/thumbnail` | `MixThumbnailController` | `mixes.thumbnail` |
@@ -31,6 +32,7 @@ Route::middleware('auth')->group(function (): void {
     Route::livewire('music', 'pages::music')->name('music');
     Route::livewire('videos', 'pages::videos')->name('videos.index');
     Route::livewire('courses', 'pages::courses')->name('courses.index');
+    Route::livewire('search', 'pages::search')->name('search');
 
     Route::get('thumbnails/{video}', ThumbnailController::class)->name('thumbnails.show');
     Route::get('avatars/{channel}', AvatarController::class)->name('avatars.show');
@@ -766,6 +768,27 @@ Every course on Personal Assistant's reading list in one place, so spare time go
   beside Refresh reads "Last updated 3 hours ago (couldn't reach Personal Assistant)" and the
   courses stay as they were. With none, the page says "No courses in your reading list."
 
+## Screen 8 — Search (`/search`)
+
+Getting something back out of the archive: "that video about bridge foundations". Reached
+from the sidebar.
+
+- A search box (`q`, a `#[Url]` property, so `/search?q=bridge+clay` is linkable) and the same
+  channel dropdown as the feed (`channel`, also `#[Url]`). Changing either goes back to page 1.
+- It searches the **archived** title and description of every viewable video
+  (`Video::scopeViewable()`: no Shorts, nothing hidden, unavailable, live or upcoming) from
+  every channel in the archive, including disabled ones and ones kept only for the reading list.
+  Sampled-out and snoozed videos are found too: they are archived, just not in the feed.
+- Every word must appear, in the title or the description. `LIKE` with `!` as the escape
+  character, so `%` and `_` in a query are literal, on SQLite and MySQL alike. No full-text
+  index; at this size it isn't needed.
+- Results are the feed's `video-card`s in the same grid and pager, `published_at DESC` and
+  `feed.per_page` to a page. **No relevance ranking**: rule 3 says the app never works out an
+  order for you.
+- Nothing typed, nothing listed: this is not another feed. No match reads "Nothing in your
+  archive matches 'x'." and never suggests looking on YouTube.
+- `/` focuses the search box.
+
 ## Image routes
 
 ```php
@@ -819,7 +842,8 @@ Tailwind v4 and Flux Free only, staying with the starter kit's existing look.
 ## Keyboard
 
 Kept minimal: `g f` → feed, `g c` → channels, `/` focuses whatever this page's one text
-control is (the channel filter on the feed, the add form on the channels page), and `Esc`
+control is (the channel filter on the feed, the add form on the channels page, the search box
+on the search page), and `Esc`
 closes any modal (Flux default). No j/k card-by-card navigation — that's a scrolling-speed
 feature, and speed isn't the goal.
 

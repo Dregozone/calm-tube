@@ -32,6 +32,10 @@
                 <flux:sidebar.item icon="musical-note" :href="route('music')" :current="request()->routeIs('music')" wire:navigate>
                     {{ __('Music') }}
                 </flux:sidebar.item>
+
+                <flux:sidebar.item icon="magnifying-glass" :href="route('search')" :current="request()->routeIs('search')" wire:navigate>
+                    {{ __('Search') }}
+                </flux:sidebar.item>
             </flux:sidebar.nav>
 
             <flux:spacer />
