@@ -38,11 +38,6 @@ past 90% would match reality better.
 threshold, and the manual button already covers it. Worth revisiting after a few weeks of
 real use — if "mark as watched" is being clicked constantly, build it.
 
-### Clickable timestamps in descriptions
-
-`04:12` in a description could call `player.seekTo(252)`. Genuinely useful for long videos,
-and low risk. Deferred purely to keep Phase 8 small.
-
 ### A "watch later" queue
 
 Distinct from unwatched: an explicit, ordered, short list of things you've decided to watch.

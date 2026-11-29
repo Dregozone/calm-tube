@@ -162,6 +162,25 @@ new class extends Component
     }
 
     /**
+     * The < and > keys: one step down or up the rates the player accepts,
+     * stopping at either end, saved exactly as choosing from the select is.
+     */
+    public function stepPlaybackRate(int $direction): void
+    {
+        /** @var list<float> $rates */
+        $rates = array_values(config('calm-tube.player.playback_rates'));
+        $current = $this->video->channel->effective_playback_rate;
+
+        $index = collect($rates)->search(fn (float $rate): bool => abs($rate - $current) < 0.001);
+        $index = $index === false ? array_search(1.0, $rates, true) : $index;
+        $next = $rates[max(0, min(count($rates) - 1, (int) $index + ($direction <=> 0)))];
+
+        $this->playbackRate = $next === 1.0 ? '' : (string) $next;
+
+        $this->updatedPlaybackRate();
+    }
+
+    /**
      * Set here because the plug playing in front of you is when you notice
      * it. Like speed, it belongs to the channel, and it applies to the video
      * you are watching straight away.
@@ -332,7 +351,19 @@ new class extends Component
 
     public function description(): HtmlString
     {
-        return app(DescriptionRenderer::class)->toHtml($this->video->description);
+        return app(DescriptionRenderer::class)->toHtml($this->video->description, $this->video->duration_seconds);
+    }
+
+    /**
+     * Read from the archived description, so a chapter list the uploader
+     * edits later is never followed.
+     *
+     * @return list<array{seconds: int, time: string, title: string}>
+     */
+    #[Computed]
+    public function chapters(): array
+    {
+        return app(DescriptionRenderer::class)->chapters($this->video->description, $this->video->duration_seconds);
     }
 }; ?>
 
@@ -569,6 +600,27 @@ new class extends Component
             <flux:text size="sm" class="mt-2 block">
                 {{ __('Watched') }} {{ $this->video->watched_at->diffForHumans() }}
             </flux:text>
+        @endif
+
+        @if ($this->chapters !== [])
+            <div x-data="{ expanded: false }" class="mt-6 border-t border-zinc-200 pt-6 dark:border-zinc-700">
+                <flux:button x-on:click="expanded = ! expanded" size="xs" variant="subtle">
+                    <span x-text="expanded ? '{{ __('Hide chapters') }}' : '{{ __('Show chapters') }}'">{{ __('Show chapters') }}</span>
+                </flux:button>
+
+                <ol x-show="expanded" x-cloak class="mt-4 space-y-1 text-sm text-zinc-600 dark:text-zinc-300">
+                    @foreach ($this->chapters as $chapter)
+                        <li class="flex gap-3">
+                            <button
+                                type="button"
+                                data-calm-seek="{{ $chapter['seconds'] }}"
+                                class="w-16 shrink-0 cursor-pointer text-start font-medium underline underline-offset-2 tabular-nums"
+                            >{{ $chapter['time'] }}</button>
+                            <span>{{ $chapter['title'] }}</span>
+                        </li>
+                    @endforeach
+                </ol>
+            </div>
         @endif
 
         {{-- Closed until asked for. A description is mostly links out —
@@ -1036,6 +1088,20 @@ new class extends Component
                     : frame.requestFullscreen?.();
             };
 
+            // Timestamps in the description and the chapter list. Delegated,
+            // because Livewire re-renders the description beneath us.
+            document.addEventListener('click', (event) => {
+                const target = event.target instanceof Element ? event.target.closest('[data-calm-seek]') : null;
+
+                if (! target || typeof player.seekTo !== 'function') {
+                    return;
+                }
+
+                event.preventDefault();
+                player.seekTo(Number(target.dataset.calmSeek), true);
+                player.playVideo();
+            }, { signal });
+
             document.addEventListener('keydown', (event) => {
                 if (event.metaKey || event.ctrlKey || event.altKey || isTyping(event.target)) {
                     return;
@@ -1053,6 +1119,9 @@ new class extends Component
                     ArrowRight: () => seekBy(seekStep),
                     f: toggleFullscreen,
                     m: () => (player.isMuted() ? player.unMute() : player.mute()),
+                    // Exactly what the speed select does, saved on the channel.
+                    '<': () => $wire.stepPlaybackRate(-1),
+                    '>': () => $wire.stepPlaybackRate(1),
                 };
 
                 const action = actions[event.key];

@@ -249,7 +249,8 @@ watching at 1.5x or 2x every time, and choosing that once beats reaching for the
 on every upload. The select on this page writes `channels.playback_rate`, applies immediately
 to what is playing, and applies to every later video from that channel. Allowed rates come
 from `calm-tube.player.playback_rates`, and a rate outside that list is refused rather than
-handed to a player that would reject it anyway.
+handed to a player that would reject it anyway. The `<` and `>` keys step down and up the same
+list, stopping at either end, and save exactly as the select does.
 
 **Title** is the archived one — the same string you saw on the card, regardless of what the
 video is called on YouTube today.
@@ -258,8 +259,17 @@ video is called on YouTube today.
 links out — sponsors, socials, the author's other videos — and none of that should be in front
 of you while you are deciding what to watch. Opened, it is rendered with `e()` then a linkifier
 that wraps bare URLs in `<a target="_blank" rel="noopener noreferrer">`, newlines preserved with
-`whitespace-pre-line`. Timestamps like `04:12` are left as
-plain text in Phase 7 (making them seek the player is parked in open questions).
+`whitespace-pre-line`. In the same pass (so a URL is consumed whole first, and numbers inside it
+are never read as times), `m:ss`, `mm:ss` and `h:mm:ss` timestamps become buttons carrying
+`data-calm-seek`; clicking one calls `player.seekTo(seconds, true)` and plays. A timestamp at or
+past the video's duration, when that is known, is left as plain text: it is a time of day or a
+score, not a moment in this video. All of it is `App\Support\DescriptionRenderer`.
+
+**Chapters:** when the archived description has a chapter list (YouTube's own rule: three or
+more lines starting or ending with a timestamp, in order, the first at `0:00`), it is shown as
+a plain list above the description, closed behind "Show chapters" in the same way, each time a
+seek button. It is read from the archived description only, so chapters the uploader edits
+later are never followed.
 
 **"Open on YouTube"** links to `https://www.youtube.com/watch?v={id}`, `target="_blank"`,
 `rel="noopener noreferrer"`. Always present, never hidden — it's the pressure valve that makes
@@ -824,7 +834,8 @@ closes any modal (Flux default). No j/k card-by-card navigation — that's a scr
 feature, and speed isn't the goal.
 
 The watch page adds player keys on top: `Space`/`k` play–pause, `←`/`→` seek by
-`player.seek_seconds`, `f` fullscreen, `m` mute. They live in the page's own `@script`, torn
+`player.seek_seconds`, `f` fullscreen, `m` mute, and `<`/`>` (Shift+, and Shift+.) slower and
+faster through `player.playback_rates`, saved on the channel like the speed select. They live in the page's own `@script`, torn
 down on `livewire:navigating`, and they return the focus to the page whenever the iframe takes
 it, since keys pressed inside a cross-origin player never reach the document. The key after
 `g` is consumed by the global handler, so `g f` cannot also toggle fullscreen.

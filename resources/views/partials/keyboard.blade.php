@@ -100,6 +100,8 @@
             ['→', null, __('Forward :n seconds', ['n' => config('calm-tube.player.seek_seconds')])],
             ['f', null, __('Fullscreen')],
             ['m', null, __('Mute')],
+            ['<', null, __('Slower, for every video from this channel')],
+            ['>', null, __('Faster, for every video from this channel')],
         ];
     }
 @endphp
