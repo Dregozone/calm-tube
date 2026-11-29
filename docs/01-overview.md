@@ -24,7 +24,9 @@ story.
 
 ## Non-goals
 
-- **No recommendations, no ranking, no "for you".** Ordering is `published_at DESC`. Nothing else.
+- **No recommendations, no ranking, no "for you".** Ordering is `published_at DESC` unless you
+  pick another sort on the feed yourself (oldest first, longest or shortest first). The app
+  never works out an order for you.
 - **No infinite scroll, no autoplay chains.** Pagination is explicit; nothing plays on its own.
 - **No comments, no likes, no subscriber counts, no view counts.** None of it is stored.
 - **No Shorts.** Not hidden behind a toggle — excluded from the feed entirely. See
@@ -49,8 +51,8 @@ key, an exhausted quota or a changed YouTube behaviour must each reduce what the
 never prevent it from working. See
 [02-architecture.md](02-architecture.md#error-handling-and-degradation).
 
-**Local means local.** Synchronous refreshes, no queue worker to babysit, SQLite, no services
-to start beyond `composer run dev`.
+**Local means local.** Synchronous refreshes, no queue worker to babysit, SQLite locally (MySQL
+in production), no services to start beyond `composer run dev`.
 
 **Prefer the framework.** Laravel's HTTP client, scheduler, validation, storage and Livewire.
 No new Composer or npm packages — the whole design fits inside what's already installed.
@@ -85,12 +87,13 @@ degrades to a documented fallback rather than failing.
 
 ## Why local-only, and why auth anyway
 
-The app runs under Herd on `localhost`. Authentication is not strictly required — but the
+The app was built to run under Herd on `localhost`, and it now also runs on Forge, where
+authentication is what keeps it private. Locally it is not strictly required — but the
 Livewire starter kit already ships Fortify, users, passkeys and 2FA, so the cost of keeping it
 is a `auth` middleware group and nothing else. It protects the app if the Herd site is ever
 reachable from the LAN, and removing it would be a bigger teardown than keeping it.
 
-Registration is used once to create the single account, then disabled. See
+There is no registration: the single account is made with `php artisan make:login`. See
 [04-routes-and-ui.md](04-routes-and-ui.md#authentication).
 
 ## Where to go next
@@ -103,3 +106,4 @@ Registration is used once to create the single account, then disabled. See
 | [05-youtube-integration.md](05-youtube-integration.md) | RSS, Data API, quota, durations, Shorts, embed, IFrame API |
 | [06-implementation-plan.md](06-implementation-plan.md) | Ordered phases, acceptance criteria, testing strategy |
 | [07-open-questions.md](07-open-questions.md) | Unresolved and deliberately deferred |
+| [08-opportunities.md](08-opportunities.md) | The prioritised list of what to build next |

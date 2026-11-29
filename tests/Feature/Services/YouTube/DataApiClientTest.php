@@ -5,6 +5,7 @@ use App\Exceptions\ApiRequestException;
 use App\Exceptions\QuotaExceededException;
 use App\Services\YouTube\DataApiClient;
 use App\Support\ChannelData;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 
@@ -213,5 +214,61 @@ describe('errors', function (): void {
 
         expect($videos)->toHaveKey(CALM_VIDEO_ID);
         Http::assertSentCount(2);
+    });
+});
+
+describe('counting quota', function (): void {
+    it('adds one unit for each request it makes', function (): void {
+        fakeVideosList('videos.list-single.json');
+        fakeChannelsList();
+
+        $this->client->videos(array_map(fn (int $i): string => sprintf('video%06d', $i), range(1, 60)));
+        $this->client->channelById(CALM_CHANNEL_ID);
+
+        expect($this->client->unitsUsedToday())->toBe(3);
+    });
+
+    it('counts a refused request too, as YouTube does', function (): void {
+        fakeVideosList('quota-exceeded.json', 403);
+
+        try {
+            $this->client->videos([CALM_VIDEO_ID]);
+        } catch (QuotaExceededException) {
+        }
+
+        expect($this->client->unitsUsedToday())->toBe(1);
+    });
+
+    it('spends nothing without a key', function (): void {
+        config()->set('calm-tube.api_key');
+
+        $this->client->videos([CALM_VIDEO_ID]);
+
+        expect($this->client->unitsUsedToday())->toBe(0);
+    });
+
+    it('starts again at midnight Pacific time, not midnight here', function (): void {
+        fakeVideosList('videos.list-single.json');
+
+        // 07:30 UTC on the 29th is still the 28th in California.
+        $this->travelTo(CarbonImmutable::parse('2026-11-29 07:30:00', 'UTC'));
+        $this->client->videos([CALM_VIDEO_ID]);
+
+        $this->travelTo(CarbonImmutable::parse('2026-11-29 07:59:00', 'UTC'));
+        expect($this->client->unitsUsedToday())->toBe(1);
+
+        $this->travelTo(CarbonImmutable::parse('2026-11-29 08:01:00', 'UTC'));
+        expect($this->client->unitsUsedToday())->toBe(0);
+    });
+
+    it('knows whether there is room to spend, leaving headroom', function (): void {
+        config()->set('calm-tube.quota.daily_limit', 3);
+        fakeVideosList('videos.list-single.json');
+
+        $this->client->videos([CALM_VIDEO_ID]);
+
+        expect($this->client->canSpend(1))->toBeTrue()
+            ->and($this->client->canSpend(1, headroom: 1))->toBeTrue()
+            ->and($this->client->canSpend(1, headroom: 2))->toBeFalse();
     });
 });

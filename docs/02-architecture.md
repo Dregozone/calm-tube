@@ -8,7 +8,7 @@ Everything below is installed; the design adds no Composer or npm dependencies.
 | --- | --- | --- |
 | Runtime | PHP | 8.4 |
 | Framework | Laravel | 13.33 |
-| Database | SQLite (`database/database.sqlite`) | — |
+| Database | SQLite locally (`database/database.sqlite`), MySQL in production | — |
 | UI | Livewire single-file page components | 4.4 |
 | Components | Flux UI Free | 2.20 |
 | CSS | Tailwind | 4.3 |
@@ -112,6 +112,15 @@ Thin wrapper over the only two Data API v3 endpoints used:
 Returns keyed arrays and knows nothing about our models. Throws `QuotaExceededException` on a
 403 with reason `quotaExceeded`, and returns empty for missing IDs rather than throwing.
 Reports `isConfigured()` as false when no API key is set, which every caller checks first.
+
+**Counting quota.** Every request adds its unit cost (one for each endpoint used; `search` is
+listed at 100 so it can never be added for free) to a cache counter keyed on the **Pacific**
+date, because YouTube's quota resets at midnight PT. Refused requests count too, as YouTube
+charges for them. `unitsUsedToday()`, `dailyLimit()` (`calm-tube.quota.daily_limit`, 10,000) and
+`canSpend($units, $headroom)` expose it. `calm:enrich` checks before each batch and stops while
+`quota.enrich_headroom` (2,000) units are still left for refreshes, rather than discovering the
+limit by failing. The count is the app's own: a key shared with anything else uses more than it
+shows.
 
 ### `ShortsDetector`
 
@@ -253,7 +262,18 @@ catches everything, records it, and returns a `RefreshResult`; the caller sums t
 
 **Unenriched videos self-heal.** A nightly `calm:enrich` pass picks up every video with
 `enriched_at IS NULL` and retries, so a temporary key or quota problem resolves itself without
-you doing anything.
+you doing anything. It stops short of the day's quota, and what it leaves waits for the next
+night.
+
+**One place to look.** Degrading quietly is right for the feed and wrong for knowing whether
+anything has stopped, so `/settings/health` (`App\Services\HealthReport`) lists each
+dependency as one ok / not-ok line with a time: the last successful refresh, failing or stale
+channels, whether the last refresh used the RSS feed or fell back to the uploads playlist
+(`ChannelRefresher` records both moments in the cache), the API key, quota used today, the
+Shorts canary (a placeholder until one exists), the AI provider and model, whether the last
+weekly pick came from the model or was settled by length, the reading list's last sync, and
+backups (not recorded anywhere yet, and it says so). It is read-only and shows nothing in the
+navigation beyond the settings link.
 
 ## Logging
 
@@ -282,40 +302,23 @@ Every line carries `channel_id` and, where relevant, `video_id`, so `php artisan
 
 ## Configuration
 
-All tuning lives in `config/calm-tube.php`, with a minimal `.env` surface:
+All tuning lives in `config/calm-tube.php`, where every value carries a comment saying why it
+is what it is; that file, not this one, is the reference. In outline:
 
-```php
-return [
-    'api_key' => env('YOUTUBE_API_KEY'),
+| Section | Holds |
+| --- | --- |
+| `api_key` | `YOUTUBE_API_KEY` |
+| `refresh` | `try_feed`, HTTP timeout and retries, the per-channel time budget, how long refresh runs are kept, and the auto-refresh after render |
+| `shorts` | Whether to probe, `probe_max_seconds` (180), `fallback_max_seconds` (60) |
+| `images` | The `images` disk (the database, via `archived_images`) and its path |
+| `player` | Playback rates, countdown, autoplay, end-card mask, seek step |
+| `ai` | Provider (Ollama, or OpenRouter when its key is set), model, timeout |
+| `weekly` | When a week closes, grace days, how much history the model sees |
+| `feed` | `per_page` (18), the default filter (unwatched), snooze length |
+| `reading_list` | How often to sync, and the percentages for done and finished |
+| `import` | The one-time import token |
+| `embed` | Origins allowed to frame the app |
 
-    'refresh' => [
-        'timeout' => 10,             // seconds, per HTTP request
-        'retries' => 2,
-        'retry_delay' => 1000,       // ms
-    ],
-
-    'shorts' => [
-        'probe' => true,             // false = duration rule only
-        'probe_max_seconds' => 180,  // above this it is never a Short; no request made
-        'fallback_max_seconds' => 60, // used when the probe cannot answer
-    ],
-
-    'images' => [
-        'preferred' => ['maxresdefault', 'mqdefault'],
-        'disk' => 'local',
-        'path' => 'calm-tube',
-    ],
-
-    'feed' => [
-        'per_page' => 24,
-    ],
-];
-```
-
-`.env` gains exactly one key:
-
-```
-YOUTUBE_API_KEY=
-```
-
-The app must boot, migrate and run with that line absent or empty.
+The `.env` surface is `YOUTUBE_API_KEY`, `OPENROUTER_API_KEY` (production only) and
+`CALM_IMPORT_TOKEN` (only for the one-time import). The app must boot, migrate and run with all
+of them absent or empty.

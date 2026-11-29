@@ -16,6 +16,7 @@ All app routes sit behind `auth`. Livewire 4 page components are registered with
 | GET | `/videos` | `pages::videos` | `videos.index` |
 | GET | `/courses` | `pages::courses` | `courses.index` |
 | GET | `/history` | `pages::history` | `history` |
+| GET | `/settings/health` | `pages::settings.health` | `health.show` |
 | GET | `/thumbnails/{video}` | `ThumbnailController` | `thumbnails.show` |
 | GET | `/avatars/{channel}` | `AvatarController` | `avatars.show` |
 | GET | `/music/{mix}/thumbnail` | `MixThumbnailController` | `mixes.thumbnail` |
@@ -113,12 +114,12 @@ The home of the app. One reverse-chronological grid across all enabled channels.
 │  ┌────────────────────┐  ┌────────────────────┐  ┌────────────────────┐      │
 │  │        ...         │  │        ...         │  │        ...         │      │
 │                                                                              │
-│                   Showing 1–24 of 312                                        │
+│                   Showing 1–18 of 312                                        │
 │                        [ ← Previous ]   [ Next → ]                           │
 └──────────────────────────────────────────────────────────────────────────────┘
 ```
 
-**Grid:** 1 column on mobile, 2 on `md`, 3 on `xl`. 24 per page. Cards are 16:9.
+**Grid:** 1 column on mobile, 2 on `md`, 3 on `xl`. 18 per page (`calm-tube.feed.per_page`). Cards are 16:9.
 
 **Card anatomy** — thumbnail (archived, `/thumbnails/{id}`), duration badge bottom-right,
 archived title (2 lines, then truncate), channel avatar + display name, relative date.
@@ -788,6 +789,18 @@ Strictly retrospective and neutral: no streaks, goals, targets, comparisons with
 encouragement. It describes; it never nudges. And, as everywhere, nothing here suggests a
 video: no "watch again", no "more from this channel".
 
+## Settings → Health (`/settings/health`)
+
+A read-only list, one line per dependency, each marked ok, not ok, or (where there is nothing
+to judge yet) neither, with a plain sentence and a timestamp where one is known: refreshes,
+channels (naming any failing, or not refreshed for `health.stale_after_hours`), the RSS feed
+versus the uploads-playlist fallback, the API key, quota used today out of the limit, Shorts
+detection, AI provider and model, the last weekly pick, the reading list's last sync, and
+backups. See [02-architecture.md](02-architecture.md#error-handling-and-degradation).
+
+It has no buttons of its own: it links to "Refresh all" on the feed and the channels page. It
+is linked from the settings navigation only, with no badge or count anywhere else.
+
 ## Image routes
 
 ```php
@@ -841,8 +854,9 @@ Tailwind v4 and Flux Free only, staying with the starter kit's existing look.
 ## Keyboard
 
 Kept minimal: `g f` → feed, `g c` → channels, `/` focuses whatever this page's one text
-control is (the channel filter on the feed, the add form on the channels page), and `Esc`
-closes any modal (Flux default). No j/k card-by-card navigation — that's a scrolling-speed
+control is (the channel filter on the feed, the add form on the channels page), `?` opens a
+list of the shortcuts that work on the current page, and `Esc` closes any modal (Flux default).
+On the music page `Space` plays or pauses the last mix you played. No j/k card-by-card navigation — that's a scrolling-speed
 feature, and speed isn't the goal.
 
 The watch page adds player keys on top: `Space`/`k` play–pause, `←`/`→` seek by
