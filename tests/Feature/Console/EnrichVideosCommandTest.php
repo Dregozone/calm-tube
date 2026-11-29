@@ -130,3 +130,18 @@ it('decides undecided Shorts without an API key', function (): void {
 
     expect($video->fresh()->is_short)->toBeTrue();
 });
+
+it('stops short of the quota, leaving headroom for refreshes', function (): void {
+    config()->set('calm-tube.quota.daily_limit', 10);
+    config()->set('calm-tube.quota.enrich_headroom', 8);
+    fakeVideosList('videos.list-live.json');
+    Video::factory()->for(calmChannel())->unenriched()->count(120)->create();
+
+    $this->artisan('calm:enrich')
+        ->expectsOutputToContain('Stopped with 2 of 10 quota units used today')
+        ->assertSuccessful();
+
+    Http::assertSentCount(2);
+    // The 100 looked up are settled one way or another; 20 wait for tomorrow.
+    expect(Video::query()->whereNull('enriched_at')->whereNull('unavailable_at')->count())->toBe(20);
+});

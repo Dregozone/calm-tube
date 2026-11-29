@@ -113,6 +113,15 @@ Returns keyed arrays and knows nothing about our models. Throws `QuotaExceededEx
 403 with reason `quotaExceeded`, and returns empty for missing IDs rather than throwing.
 Reports `isConfigured()` as false when no API key is set, which every caller checks first.
 
+**Counting quota.** Every request adds its unit cost (one for each endpoint used; `search` is
+listed at 100 so it can never be added for free) to a cache counter keyed on the **Pacific**
+date, because YouTube's quota resets at midnight PT. Refused requests count too, as YouTube
+charges for them. `unitsUsedToday()`, `dailyLimit()` (`calm-tube.quota.daily_limit`, 10,000) and
+`canSpend($units, $headroom)` expose it. `calm:enrich` checks before each batch and stops while
+`quota.enrich_headroom` (2,000) units are still left for refreshes, rather than discovering the
+limit by failing. The count is the app's own: a key shared with anything else uses more than it
+shows.
+
 ### `ShortsDetector`
 
 Decides `is_short` for one video, given its duration. A duration above the probe ceiling
@@ -253,7 +262,18 @@ catches everything, records it, and returns a `RefreshResult`; the caller sums t
 
 **Unenriched videos self-heal.** A nightly `calm:enrich` pass picks up every video with
 `enriched_at IS NULL` and retries, so a temporary key or quota problem resolves itself without
-you doing anything.
+you doing anything. It stops short of the day's quota, and what it leaves waits for the next
+night.
+
+**One place to look.** Degrading quietly is right for the feed and wrong for knowing whether
+anything has stopped, so `/settings/health` (`App\Services\HealthReport`) lists each
+dependency as one ok / not-ok line with a time: the last successful refresh, failing or stale
+channels, whether the last refresh used the RSS feed or fell back to the uploads playlist
+(`ChannelRefresher` records both moments in the cache), the API key, quota used today, the
+Shorts canary (a placeholder until one exists), the AI provider and model, whether the last
+weekly pick came from the model or was settled by length, the reading list's last sync, and
+backups (not recorded anywhere yet, and it says so). It is read-only and shows nothing in the
+navigation beyond the settings link.
 
 ## Logging
 
