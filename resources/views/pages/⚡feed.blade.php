@@ -3,6 +3,7 @@
 use App\Enums\RefreshTrigger;
 use App\Jobs\RefreshChannel;
 use App\Models\Channel;
+use App\Models\ChannelGroup;
 use App\Models\Video;
 use App\Support\RefreshResult;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -32,6 +33,10 @@ new #[Title('Feed')] class extends Component
     /** A YouTube channel id, or empty for every channel. */
     #[Url]
     public string $channel = '';
+
+    /** A channel group id, or empty for every group. */
+    #[Url]
+    public string $group = '';
 
     public ?string $status = null;
 
@@ -80,6 +85,15 @@ new #[Title('Feed')] class extends Component
             $this->sort = (string) session('calm-tube.feed.sort', 'newest');
         }
 
+        if (! request()->has('group')) {
+            $this->group = (string) session('calm-tube.feed.group', '');
+        }
+
+        // A group remembered from before it was emptied and removed.
+        if ($this->group !== '' && ChannelGroup::query()->whereKey((int) $this->group)->doesntExist()) {
+            $this->group = '';
+        }
+
         $this->rememberFilters();
     }
 
@@ -94,6 +108,7 @@ new #[Title('Feed')] class extends Component
         session()->put('calm-tube.feed.filter', $this->filter);
         session()->put('calm-tube.feed.channel', $this->channel);
         session()->put('calm-tube.feed.sort', $this->sort);
+        session()->put('calm-tube.feed.group', $this->group);
     }
 
     #[On('feed-changed')]
@@ -280,6 +295,7 @@ new #[Title('Feed')] class extends Component
             'videos' => $this->videos(),
             'remaining' => $this->remainingForHumans(),
             'channels' => $channels,
+            'groups' => ChannelGroup::query()->orderBy('name')->get(),
             'followsNothing' => Channel::query()->followed()->doesntExist(),
             // "All caught up" is only true if there was anything to catch up
             // on. An empty library needs a refresh, not congratulations.
@@ -406,6 +422,9 @@ new #[Title('Feed')] class extends Component
             ->when($this->channel !== '', fn ($query) => $query->whereRelation(
                 'channel', 'youtube_channel_id', $this->channel
             ))
+            ->when($this->group !== '', fn ($query) => $query->whereRelation(
+                'channel', 'channel_group_id', (int) $this->group
+            ))
             ->when($this->heldBackSince, fn ($query) => $query->where('created_at', '<=', $this->heldBackSince));
     }
 }; ?>
@@ -497,7 +516,8 @@ new #[Title('Feed')] class extends Component
                 'shortest' => __('Shortest first'),
             ];
             $selectedChannel = $channels->firstWhere('youtube_channel_id', $channel);
-            $narrowedBy = ($sort !== 'newest' ? 1 : 0) + ($selectedChannel ? 1 : 0);
+            $selectedGroup = $groups->firstWhere('id', (int) $group);
+            $narrowedBy = ($sort !== 'newest' ? 1 : 0) + ($selectedChannel ? 1 : 0) + ($selectedGroup ? 1 : 0);
         @endphp
 
         <div class="mt-5 flex items-center gap-2 sm:gap-3">
@@ -518,6 +538,25 @@ new #[Title('Feed')] class extends Component
             </flux:modal.trigger>
 
             <div class="ms-auto flex items-center gap-2 max-sm:hidden">
+                {{-- No groups set up, no filter: nothing to choose between. --}}
+                @if ($groups->isNotEmpty())
+                    <flux:dropdown align="end">
+                        <flux:button size="sm" variant="ghost" icon="folder" icon:trailing="chevron-down" aria-label="{{ __('Group') }}">
+                            {{ $selectedGroup?->name ?? __('All groups') }}
+                        </flux:button>
+
+                        <flux:menu>
+                            <flux:menu.radio.group wire:model.live="group">
+                                <flux:menu.radio value="">{{ __('All groups') }}</flux:menu.radio>
+
+                                @foreach ($groups as $option)
+                                    <flux:menu.radio value="{{ $option->id }}">{{ $option->name }}</flux:menu.radio>
+                                @endforeach
+                            </flux:menu.radio.group>
+                        </flux:menu>
+                    </flux:dropdown>
+                @endif
+
                 <flux:dropdown align="end">
                     <flux:button size="sm" variant="ghost" icon="user-circle" icon:trailing="chevron-down" data-calm-focus>
                         {{ $selectedChannel?->display_name ?? __('All channels') }}
@@ -571,6 +610,13 @@ new #[Title('Feed')] class extends Component
                     </flux:badge>
                 @endif
 
+                @if ($selectedGroup)
+                    <flux:badge size="sm">
+                        {{ $selectedGroup->name }}
+                        <flux:badge.close wire:click="$set('group', '')" aria-label="{{ __('Show all groups') }}" />
+                    </flux:badge>
+                @endif
+
                 @if ($sort !== 'newest')
                     <flux:badge size="sm">
                         {{ $sortOptions[$sort] ?? '' }}
@@ -590,6 +636,17 @@ new #[Title('Feed')] class extends Component
                 <flux:radio value="longest">{{ __('Longest') }}</flux:radio>
                 <flux:radio value="shortest">{{ __('Shortest') }}</flux:radio>
             </flux:radio.group>
+
+            @if ($groups->isNotEmpty())
+                <flux:subheading class="mt-6 mb-2 font-medium">{{ __('Group') }}</flux:subheading>
+                <flux:radio.group wire:model.live="group" variant="segmented" size="sm" class="flex-wrap">
+                    <flux:radio value="">{{ __('All') }}</flux:radio>
+
+                    @foreach ($groups as $option)
+                        <flux:radio value="{{ $option->id }}">{{ $option->name }}</flux:radio>
+                    @endforeach
+                </flux:radio.group>
+            @endif
 
             <flux:subheading class="mt-6 mb-3 font-medium">{{ __('Channel') }}</flux:subheading>
             <flux:radio.group wire:model.live="channel" class="max-h-72 overflow-y-auto">

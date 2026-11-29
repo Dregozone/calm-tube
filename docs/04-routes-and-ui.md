@@ -131,7 +131,11 @@ Watched cards are dimmed to ~55% opacity with a "watched" marker; hover reveals 
 dropdown. On a phone the tabs share one row with a single filter button instead: sort and
 channel sit behind it in a bottom sheet, the button counts how many of the two are changed from
 the default, and each one changed shows as a chip beneath the tabs that puts it back with a tap.
-The refresh button is icon-only there, and "Last refreshed" is left off. All three are Livewire `#[Url]` properties, so the state lives in the query string
+The refresh button is icon-only there, and "Last refreshed" is left off. Once any channel
+group exists, a **group** dropdown sits beside the channel dropdown (and a Group choice in the
+phone sheet, counted and chipped like the others); with no groups it isn't shown at all.
+Channels with no group appear under "All groups" as before. The remaining-time heading follows
+the group filter. All four are Livewire `#[Url]` properties, so the state lives in the query string
 (`/feed?filter=unwatched&sort=shortest&channel=UC…`) and survives refreshes and the back button;
 they are remembered in the session too, so coming back from a video lands on the same view.
 Changing any of them resets to page 1.
@@ -461,7 +465,24 @@ or the error from the last attempt.
 Disabled rows are dimmed and say so. `[ ⟳ ]` refreshes that channel alone, including a disabled
 one: disabling stops the scheduled sweep touching it, but asking for it directly is still an
 answer. `[ ⋯ ]` opens a small menu — **Edit**, **Disable** / **Enable**, and, after a separator,
-the only destructive item in the app, **Delete**.
+the only destructive item in the app, **Delete**. A channel in a group shows the group's name
+on its row.
+
+### Channels you've stopped watching
+
+Between the add form and the list, a quiet section appears only when there is something in it:
+**"Nothing watched from these in 90 days"**, each channel with **Keep** and **Disable** (the
+same reversible disable as the row's menu). The window is `calm-tube.channels.dormant_after_days`.
+It is `Channel::scopeDormant()`: enabled and followed channels, followed for longer than the
+window, that published a viewable video in it (a channel that posted nothing is quiet, not
+unwatched), and that you watched nothing from in it.
+
+**Keep** sets `channels.dormant_kept_at` and silences that channel for one whole window. If by
+then you have still watched nothing from it, it is listed again: a keep is "ask me again
+later", not "never ask".
+
+This is the one kind of suggestion that fits rule 3, because it only ever suggests following
+**less**. It is never shown on the feed, and it carries no count or badge.
 
 ### Adding a channel
 
@@ -519,6 +540,12 @@ Two things, both about how the channel appears to you: nothing here is sent to Y
 emptied name field means "go back to what YouTube calls it", so it is stored as null rather
 than an empty string. Speed is the same setting the watch page writes, offered here too
 because the list is where you think about a channel as a whole.
+
+**Group** (added later): a channel can be in at most one channel group ("Learning", "Unwind").
+The select lists the groups there are, "No group", and "A new group…", which asks for a name.
+A group nobody is in any more is deleted when the editor saves, so the feed's filter never
+offers an empty one. The modal also carries the finish-early, sample-limit and weekly-pick
+settings described under [Sampling a noisy channel](#sampling-a-noisy-channel).
 
 Enabling and disabling is not in this modal — it is a single click in the row's menu, and
 putting it behind a Save button would make a reversible act feel like a commitment.

@@ -2,6 +2,8 @@
 
 use App\Enums\SamplePeriod;
 use App\Models\Channel;
+use App\Models\ChannelGroup;
+use Illuminate\Database\Eloquent\Collection;
 use App\Services\ChannelSampler;
 use Flux\Flux;
 use Illuminate\Validation\Rule;
@@ -38,6 +40,11 @@ new class extends Component
     /** What you want from the channel, for the weekly pick to judge against. */
     public string $sampleNote = '';
 
+    /** A channel group id, "new" to name one, or empty for none. */
+    public string $groupId = '';
+
+    public string $newGroupName = '';
+
     #[On('edit-channel')]
     public function edit(int $channelId): void
     {
@@ -50,6 +57,8 @@ new class extends Component
         $this->sampleLimit = $channel->sample_limit === null ? '' : (string) $channel->sample_limit;
         $this->samplePeriod = $channel->sample_period->value;
         $this->sampleNote = $channel->sample_note ?? '';
+        $this->groupId = $channel->channel_group_id === null ? '' : (string) $channel->channel_group_id;
+        $this->newGroupName = '';
         $this->resetErrorBag();
         $this->editOpen = true;
     }
@@ -71,7 +80,15 @@ new class extends Component
             'sampleLimit' => ['nullable', 'integer', 'min:1', 'max:50'],
             'samplePeriod' => ['required', Rule::enum(SamplePeriod::class)],
             'sampleNote' => ['nullable', 'string', 'max:2000'],
+            'groupId' => ['nullable', Rule::in(['new', ...ChannelGroup::query()->pluck('id')->map(fn (int $id): string => (string) $id)])],
+            'newGroupName' => ['exclude_unless:groupId,new', 'required', 'string', 'max:64'],
         ]);
+
+        $groupId = match ($this->groupId) {
+            '' => null,
+            'new' => ChannelGroup::query()->firstOrCreate(['name' => trim($this->newGroupName)])->id,
+            default => (int) $this->groupId,
+        };
 
         // An emptied field means "go back to what YouTube calls it", not an
         // empty name, so it is stored as null rather than ''.
@@ -82,7 +99,12 @@ new class extends Component
             'sample_limit' => $this->sampleLimit === '' ? null : (int) $this->sampleLimit,
             'sample_period' => SamplePeriod::from($this->samplePeriod),
             'sample_note' => trim($this->sampleNote) === '' ? null : trim($this->sampleNote),
+            'channel_group_id' => $groupId,
         ])->save();
+
+        // A group nobody is in any more is gone, so the feed's filter never
+        // offers an empty one.
+        ChannelGroup::query()->whereDoesntHave('channels')->delete();
 
         // Applied to what is already here, not only to the next refresh:
         // setting a limit and seeing the feed unchanged would read as broken.
@@ -97,6 +119,15 @@ new class extends Component
         Flux::toast(text: $channel->isSampled() && $setAside > 0
             ? "Saved {$channel->display_name}. {$setAside} videos set aside."
             : "Saved {$channel->display_name}.");
+    }
+
+    /**
+     * @return Collection<int, ChannelGroup>
+     */
+    #[Computed]
+    public function groups(): Collection
+    {
+        return ChannelGroup::query()->orderBy('name')->get();
     }
 
     #[Computed]
@@ -124,6 +155,24 @@ new class extends Component
                     :placeholder="$this->editingChannel->title"
                     :description="__('Leave it empty to use the name YouTube gives it.')"
                 />
+
+                <flux:select
+                    wire:model.live="groupId"
+                    :label="__('Group')"
+                    :description="__('Name a few groups to narrow the feed to one of them. A channel is in one group at most.')"
+                >
+                    <flux:select.option value="">{{ __('No group') }}</flux:select.option>
+
+                    @foreach ($this->groups as $group)
+                        <flux:select.option value="{{ $group->id }}">{{ $group->name }}</flux:select.option>
+                    @endforeach
+
+                    <flux:select.option value="new">{{ __('A new group…') }}</flux:select.option>
+                </flux:select>
+
+                @if ($groupId === 'new')
+                    <flux:input wire:model="newGroupName" :label="__('New group')" :placeholder="__('Learning')" />
+                @endif
 
                 <flux:select wire:model="playbackRate" :label="__('Playback speed')">
                     <flux:select.option value="">{{ __('Normal speed') }}</flux:select.option>

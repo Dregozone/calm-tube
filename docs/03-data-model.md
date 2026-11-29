@@ -25,6 +25,8 @@ channels ──< videos
 | `uploads_playlist_id` | string(32) | yes | null | Stored for possible future backfill; unused |
 | `is_enabled` | boolean | no | `true` | Disabled channels are not refreshed and not shown in the feed |
 | `is_followed` | boolean | no | `true` | False for a channel archived only because a reading list video came from it: also disabled, and left off the channels page |
+| `channel_group_id` | FK → channel_groups | yes | null | The one group it is in, if any. Null on delete of the group |
+| `dormant_kept_at` | timestamp | yes | null | "Keep" on the channels page's stopped-watching list: not listed again for one window |
 | `playback_rate` | float | yes | `null` | Speed every video from this channel plays at; null is normal |
 | `outro_seconds` | smallint | yes | `null` | Length of the plug that ends every upload; the video counts as finished that many seconds early. Null plays to the end |
 | `sample_limit` | integer | yes | `null` | Uploads a day that reach the feed; null is all of them |
@@ -188,6 +190,20 @@ case-insensitively and trimmed), as it last answered. Filled by the same refresh
 
 When the reading list was last refreshed is kept in the cache
 (`calm-tube.reading-list.refreshed_at`); a cleared cache only means the next visit refreshes it.
+
+## `channel_groups`
+
+A few names for sets of channels ("Learning", "Unwind"), so the feed can be narrowed to one.
+
+| Column | Type | Null | Notes |
+| --- | --- | --- | --- |
+| `id` | integer PK | no | |
+| `name` | string(64) | no | **Unique** |
+| `created_at` / `updated_at` | timestamps | yes | |
+
+A channel is in at most one group (`channels.channel_group_id`). Deleting a group sets its
+channels' `channel_group_id` to null; a group left with no channels is deleted when the channel
+editor saves. `ChannelGroup` has a factory.
 
 ## `channel_digests`
 
