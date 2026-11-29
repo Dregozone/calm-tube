@@ -33,6 +33,10 @@
                     {{ __('Music') }}
                 </flux:sidebar.item>
 
+                <flux:sidebar.item icon="clock" :href="route('history')" :current="request()->routeIs('history')" wire:navigate>
+                    {{ __('History') }}
+                </flux:sidebar.item>
+
                 <flux:sidebar.item icon="magnifying-glass" :href="route('search')" :current="request()->routeIs('search')" wire:navigate>
                     {{ __('Search') }}
                 </flux:sidebar.item>

@@ -28,27 +28,28 @@ back to the first known video whenever *every* feed entry is new, which is the s
 the window may have overflowed. Costs about 208 units once and near nothing thereafter,
 against a 10,000/day allowance.
 
-### Marking watched at 90%
+### Marking watched at 90% — partly answered
 
 `ENDED` only fires if you watch the final frame, which is rare — most videos are abandoned in
 the credits. Polling `getCurrentTime() / getDuration()` every few seconds and marking watched
 past 90% would match reality better.
 
-**Why it's deferred:** it needs a timer running during playback and a judgement about the
-threshold, and the manual button already covers it. Worth revisiting after a few weeks of
-real use — if "mark as watched" is being clicked constantly, build it.
+**What shipped instead:** a per-channel "Finish early" (`channels.outro_seconds`) marks a
+video watched when it reaches the channel's outro, and a reading list video counts as finished
+at `reading_list.finished_at_percent` (95%). A general percentage threshold for every video is
+still deferred: the manual button and the outro cover most of it.
 
 ### Clickable timestamps in descriptions
 
 `04:12` in a description could call `player.seekTo(252)`. Genuinely useful for long videos,
 and low risk. Deferred purely to keep Phase 8 small.
 
-### A "watch later" queue
+### ~~A "watch later" queue~~ — built as "Saved for later"
 
-Distinct from unwatched: an explicit, ordered, short list of things you've decided to watch.
-Arguably the most useful missing feature, and also the one most likely to become another
-backlog that generates guilt. Left out on purpose; reconsider only if the unwatched filter
-proves insufficient.
+Distinct from unwatched: things you've decided to watch another time. Originally left out for
+fear of another guilt-generating backlog; it shipped as "Save for later" on the watch page and
+a Saved tab on the feed. It is deliberately not an ordered queue: watching or hiding a video
+clears the flag. See [04-routes-and-ui.md](04-routes-and-ui.md#screen-1--feed-feed).
 
 ### Local caching of channel avatars on the feed
 
@@ -117,14 +118,13 @@ mode discovers anything.
 1. **Is hourly the right refresh interval?** It's a guess. Twice a day might suit the calm
    goal better — new videos arriving in batches is less pull than a feed that's always
    slightly different.
-2. **Should the feed default to unwatched?** Currently it defaults to "all". If "unwatched" is
-   what gets clicked every time, flip the default.
-3. **Is 24 per page right?** Small enough to feel finite, large enough not to paginate
-   constantly. Unverified.
+2. ~~**Should the feed default to unwatched?**~~ Answered: it does, on a fresh session, and
+   your last choice is remembered after that.
+3. ~~**Is 24 per page right?**~~ Answered: it came down to 18 (`feed.per_page`).
 4. **Do `refresh_runs` earn their keep?** If the per-channel error line is the only thing ever
    consulted, the table could collapse into columns on `channels` and delete a whole concept.
-5. **Does the description need to be there at all?** Descriptions are increasingly sponsor
-   copy and link farms. Collapsing them by default may be the right call.
+5. ~~**Does the description need to be there at all?**~~ Answered: it stays, closed by
+   default.
 6. **Does disabled-vs-deleted actually get used?** If every removal ends in a delete, the
    two-step flow is just friction.
 
@@ -162,12 +162,13 @@ So future sessions don't relitigate these:
 | --- | --- |
 | Frontend | Livewire 4 single-file pages + Flux Free (already installed) |
 | Auth | Fortify kept, single user, `auth` middleware; no registration, reset or verification — `make:login` creates the account |
-| Database | SQLite |
+| Database | SQLite locally (and in tests), MySQL in production |
 | Refresh execution | Synchronous, `dispatchSync()`, no queue worker |
 | Backfill on add | RSS only (~15 videos); `calm:backfill` reaches further on demand |
 | Shorts | Excluded entirely. Probe + duration fallback. **No toggle to show them** |
 | Live / upcoming | Stored, hidden until finished |
-| Feed layout | One reverse-chronological grid, 24 per page, Previous/Next |
+| Feed layout | One grid, newest first unless you pick another sort, 18 per page, Previous/Next |
+| Saved for later | A flag, not a queue: Saved tab on the feed, cleared by watching or hiding |
 | Retention | Videos and channels kept forever; only `refresh_runs` are pruned |
 | Channel removal | Disable is the default action; delete is secondary and cascades |
 | Titles | Archived at first ingest, never updated, changes never stored or surfaced |

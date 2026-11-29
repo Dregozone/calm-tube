@@ -15,6 +15,8 @@ All app routes sit behind `auth`. Livewire 4 page components are registered with
 | GET | `/music` | `pages::music` | `music` |
 | GET | `/videos` | `pages::videos` | `videos.index` |
 | GET | `/courses` | `pages::courses` | `courses.index` |
+| GET | `/history` | `pages::history` | `history` |
+| GET | `/settings/health` | `pages::settings.health` | `health.show` |
 | GET | `/search` | `pages::search` | `search` |
 | GET | `/thumbnails/{video}` | `ThumbnailController` | `thumbnails.show` |
 | GET | `/avatars/{channel}` | `AvatarController` | `avatars.show` |
@@ -32,6 +34,7 @@ Route::middleware('auth')->group(function (): void {
     Route::livewire('music', 'pages::music')->name('music');
     Route::livewire('videos', 'pages::videos')->name('videos.index');
     Route::livewire('courses', 'pages::courses')->name('courses.index');
+    Route::livewire('history', 'pages::history')->name('history');
     Route::livewire('search', 'pages::search')->name('search');
 
     Route::get('thumbnails/{video}', ThumbnailController::class)->name('thumbnails.show');
@@ -113,12 +116,12 @@ The home of the app. One reverse-chronological grid across all enabled channels.
 │  ┌────────────────────┐  ┌────────────────────┐  ┌────────────────────┐      │
 │  │        ...         │  │        ...         │  │        ...         │      │
 │                                                                              │
-│                   Showing 1–24 of 312                                        │
+│                   Showing 1–18 of 312                                        │
 │                        [ ← Previous ]   [ Next → ]                           │
 └──────────────────────────────────────────────────────────────────────────────┘
 ```
 
-**Grid:** 1 column on mobile, 2 on `md`, 3 on `xl`. 24 per page. Cards are 16:9.
+**Grid:** 1 column on mobile, 2 on `md`, 3 on `xl`. 18 per page (`calm-tube.feed.per_page`). Cards are 16:9.
 
 **Card anatomy** — thumbnail (archived, `/thumbnails/{id}`), duration badge bottom-right,
 archived title (2 lines, then truncate), channel avatar + display name, relative date.
@@ -768,7 +771,39 @@ Every course on Personal Assistant's reading list in one place, so spare time go
   beside Refresh reads "Last updated 3 hours ago (couldn't reach Personal Assistant)" and the
   courses stay as they were. With none, the page says "No courses in your reading list."
 
-## Screen 8 — Search (`/search`)
+## Screen 8 — History (`/history`)
+
+What you actually watched, looking backwards only. A plain link in the sidebar; never on the
+feed, and no count or badge anywhere.
+
+**By day** (the default): watched videos, `watched_at DESC`, from every channel including
+disabled ones, as the feed's `video-card`s with its pager and `feed.per_page`. Each page is
+grouped under "Today", "Yesterday", or the date ("Tuesday 24 Nov", with the year once it is
+not this one), in the app timezone. Un-watching a card here (for something marked by mistake)
+takes it off the list: the card dispatches `video-unwatched`, which only this page listens for.
+
+**By month** (`?view=months`): for each month you watched anything in, newest first, the number
+of videos, their total length, and the three channels you watched most. The total is each
+video's **length**, not the time it took at your channel's speed, and the page says so.
+Months are counted in the app timezone.
+
+Strictly retrospective and neutral: no streaks, goals, targets, comparisons with last month or
+encouragement. It describes; it never nudges. And, as everywhere, nothing here suggests a
+video: no "watch again", no "more from this channel".
+
+## Settings → Health (`/settings/health`)
+
+A read-only list, one line per dependency, each marked ok, not ok, or (where there is nothing
+to judge yet) neither, with a plain sentence and a timestamp where one is known: refreshes,
+channels (naming any failing, or not refreshed for `health.stale_after_hours`), the RSS feed
+versus the uploads-playlist fallback, the API key, quota used today out of the limit, Shorts
+detection, AI provider and model, the last weekly pick, the reading list's last sync, and
+backups. See [02-architecture.md](02-architecture.md#error-handling-and-degradation).
+
+It has no buttons of its own: it links to "Refresh all" on the feed and the channels page. It
+is linked from the settings navigation only, with no badge or count anywhere else.
+
+## Screen 9 — Search (`/search`)
 
 Getting something back out of the archive: "that video about bridge foundations". Reached
 from the sidebar.
@@ -843,8 +878,9 @@ Tailwind v4 and Flux Free only, staying with the starter kit's existing look.
 
 Kept minimal: `g f` → feed, `g c` → channels, `/` focuses whatever this page's one text
 control is (the channel filter on the feed, the add form on the channels page, the search box
-on the search page), and `Esc`
-closes any modal (Flux default). No j/k card-by-card navigation — that's a scrolling-speed
+on the search page), `?` opens a list of the shortcuts that work on the current page, and `Esc`
+closes any modal (Flux default). On the music page `Space` plays or pauses the last mix you
+played. No j/k card-by-card navigation — that's a scrolling-speed
 feature, and speed isn't the goal.
 
 The watch page adds player keys on top: `Space`/`k` play–pause, `←`/`→` seek by

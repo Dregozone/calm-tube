@@ -1,10 +1,16 @@
 # 06 — Implementation Plan
 
+> **Status: all ten phases are done.** This file is kept as the record of how the app was
+> built and for its [testing strategy](#testing-strategy). New work comes from GitHub issues
+> and [08-opportunities.md](08-opportunities.md), each change with its own tests. Some details
+> below were settled differently later (the feed shows 18 per page, not 24); where this file
+> and the others disagree, the others win.
+
 Ten phases, each independently shippable and independently testable. Every phase ends with a
 working app — never a half-migrated state.
 
-The test suite is written already and currently fails. Each phase turns its slice of it
-green; no phase needs new tests unless it uncovers a case the suite missed.
+The test suite was written ahead of the implementation, and each phase turned its slice of it
+green.
 
 **Per-phase discipline**
 

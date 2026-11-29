@@ -44,7 +44,23 @@ class EnrichVideosCommand extends Command
             return self::SUCCESS;
         }
 
+        $headroom = (int) config('calm-tube.quota.enrich_headroom');
+        $checked = 0;
+
         foreach ($videos->chunk(50) as $batch) {
+            // One unit a batch. What is left over waits for tomorrow's quota
+            // rather than taking the units a refresh would need.
+            if (! $api->canSpend(1, $headroom)) {
+                $this->warn(sprintf(
+                    'Stopped with %d of %d quota units used today, leaving %d for refreshes. The rest waits for tomorrow.',
+                    $api->unitsUsedToday(),
+                    $api->dailyLimit(),
+                    $headroom,
+                ));
+
+                break;
+            }
+
             try {
                 $enricher->enrich($batch);
             } catch (YouTubeException $exception) {
@@ -54,9 +70,10 @@ class EnrichVideosCommand extends Command
             }
 
             $enricher->detectShorts($batch);
+            $checked += $batch->count();
         }
 
-        $count = $videos->count();
+        $count = $checked;
         $this->info(sprintf('Checked %d %s.', $count, Str::plural('video', $count)));
 
         return self::SUCCESS;
