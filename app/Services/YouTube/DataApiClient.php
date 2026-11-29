@@ -15,6 +15,7 @@ use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Throwable;
@@ -48,11 +49,65 @@ class DataApiClient
 
     private const int BATCH_SIZE = 50;
 
+    /**
+     * Quota units each endpoint costs per request, whatever it carries. Every
+     * endpoint this client calls is a one-unit list call; search.list, at a
+     * hundred, is listed only so that using it one day is not free here.
+     */
+    private const array UNIT_COSTS = [
+        'videos' => 1,
+        'channels' => 1,
+        'playlistItems' => 1,
+        'search' => 100,
+    ];
+
+    /**
+     * YouTube's quota day starts at midnight Pacific time, not ours.
+     */
+    private const string QUOTA_TIMEZONE = 'America/Los_Angeles';
+
     public function __construct(private readonly DurationParser $durations) {}
 
     public function isConfigured(): bool
     {
         return $this->apiKey() !== null;
+    }
+
+    /**
+     * Units spent since YouTube's quota last reset, as counted by this app.
+     * A request is counted whether or not it succeeded, because YouTube
+     * charges for refused requests too.
+     */
+    public function unitsUsedToday(): int
+    {
+        return (int) Cache::get($this->quotaKey(), 0);
+    }
+
+    public function dailyLimit(): int
+    {
+        return (int) config('calm-tube.quota.daily_limit');
+    }
+
+    /**
+     * Whether $units more can be spent and still leave $headroom unspent.
+     */
+    public function canSpend(int $units, int $headroom = 0): bool
+    {
+        return $this->unitsUsedToday() + $units <= $this->dailyLimit() - $headroom;
+    }
+
+    private function spend(string $endpoint): void
+    {
+        $key = $this->quotaKey();
+
+        // Two days, so the counter outlives the Pacific day it counts.
+        Cache::add($key, 0, now()->addDays(2));
+        Cache::increment($key, self::UNIT_COSTS[$endpoint] ?? 1);
+    }
+
+    private function quotaKey(): string
+    {
+        return 'calm-tube.quota.'.CarbonImmutable::now(self::QUOTA_TIMEZONE)->toDateString();
     }
 
     /**
@@ -342,6 +397,8 @@ class DataApiClient
             ...$query,
             'key' => $this->apiKey(),
         ]);
+
+        $this->spend($endpoint);
 
         if ($response->forbidden() && $this->isQuotaFailure($response)) {
             throw QuotaExceededException::make();

@@ -64,6 +64,38 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Quota
+    |--------------------------------------------------------------------------
+    |
+    | YouTube gives a key 10,000 units a day, reset at midnight Pacific time.
+    | Every call this app makes costs one, and each is counted, so the health
+    | page can say how much is left and calm:enrich can stop short of the
+    | limit instead of finding it by failing. enrich_headroom is what enrich
+    | leaves for the refreshes that matter more.
+    |
+    */
+
+    'quota' => [
+        'daily_limit' => 10000,
+        'enrich_headroom' => 2000,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Health
+    |--------------------------------------------------------------------------
+    |
+    | The settings health page calls an enabled channel stale when it has not
+    | refreshed successfully for this long.
+    |
+    */
+
+    'health' => [
+        'stale_after_hours' => 24,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Shorts Detection
     |--------------------------------------------------------------------------
     |
