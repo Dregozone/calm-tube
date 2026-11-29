@@ -290,9 +290,10 @@ new #[Title('Feed')] class extends Component
     public function with(): array
     {
         $channels = Channel::query()->enabled()->orderBy('title')->get();
+        $videos = $this->videos();
 
         return [
-            'videos' => $this->videos(),
+            'videos' => $videos,
             'remaining' => $this->remainingForHumans(),
             'channels' => $channels,
             'groups' => ChannelGroup::query()->orderBy('name')->get(),
@@ -300,6 +301,10 @@ new #[Title('Feed')] class extends Component
             // "All caught up" is only true if there was anything to catch up
             // on. An empty library needs a refresh, not congratulations.
             'hasVideos' => Video::query()->inFeed()->exists(),
+            // Saved videos sit outside the Unwatched tab, so being caught up
+            // there can still leave some waiting on Saved. Only asked once
+            // there is nothing else to show.
+            'hasSaved' => $this->filter === 'unwatched' && $videos->isEmpty() && Video::query()->inFeed()->unwatched()->savedForLater()->exists(),
             // This week's selection rather than all time: it is the pool a
             // weekly channel is still to be picked from, and it shows how much
             // the limits are filtering now rather than ever.
@@ -383,7 +388,7 @@ new #[Title('Feed')] class extends Component
      *
      * Each video counts what its card says it will take: the channel's speed
      * applied, the outro left off, and only what is left of one you are part
-     * way through. A watched video has nothing remaining, so the All tab only
+     * way through. A watched video has nothing remaining, and the All tab
      * adds the saved videos to the Unwatched tab's answer. Null when there is
      * nothing to add up, rather than a heading claiming 0:00.
      */
@@ -414,9 +419,10 @@ new #[Title('Feed')] class extends Component
     {
         return Video::query()
             ->inFeed()
-            // All is everything in the feed, saved or not, watched or not.
-            // Unwatched is what is still to do, less what you saved for
-            // another time, and Saved is only that.
+            // All is everything still to watch, saved or not: watched videos
+            // live on their channel's page instead. Unwatched is the same less
+            // what you saved for another time, and Saved is only that.
+            ->when($this->filter === 'all', fn ($query) => $query->unwatched())
             ->when($this->filter === 'unwatched', fn ($query) => $query->unwatched()->notSavedForLater())
             ->when($this->filter === 'saved', fn ($query) => $query->savedForLater())
             ->when($this->channel !== '', fn ($query) => $query->whereRelation(
@@ -695,13 +701,19 @@ new #[Title('Feed')] class extends Component
                 {{ __('Save a video from its page to keep it here, out of your main feed.') }}
             </flux:text>
         </div>
-    @elseif ($videos->isEmpty() && $filter === 'unwatched' && $hasVideos)
+    @elseif ($videos->isEmpty() && $hasVideos)
         <div class="mt-16 text-center">
             <flux:heading size="lg">{{ __("You're all caught up.") }}</flux:heading>
 
-            <flux:button wire:click="$set('filter', 'all')" variant="subtle" class="mt-6">
-                {{ __('Show everything') }}
-            </flux:button>
+            <flux:text class="mt-2">
+                {{ __('What you have watched is kept on each channel’s page.') }}
+            </flux:text>
+
+            @if ($filter === 'unwatched' && $hasSaved)
+                <flux:button wire:click="$set('filter', 'saved')" variant="subtle" class="mt-6">
+                    {{ __('Show what you saved') }}
+                </flux:button>
+            @endif
         </div>
     @elseif ($videos->isEmpty())
         <div class="mt-16 text-center">
