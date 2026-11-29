@@ -32,6 +32,8 @@ story.
 - **No Shorts.** Not hidden behind a toggle — excluded from the feed entirely. See
   [05-youtube-integration.md](05-youtube-integration.md#shorts-detection).
 - **No search across YouTube.** The app cannot discover a channel you haven't already chosen.
+  Searching **your own archive** is allowed and built (`/search`): it only finds what you
+  already followed, and lists it newest first, never by relevance.
 - **No notifications, no badges, no unread counts on the tab title.**
 - **No multi-user, no sharing, no sync.**
 - **No AI that chooses what you see from outside what you follow.** The one AI feature, the

@@ -17,6 +17,7 @@ All app routes sit behind `auth`. Livewire 4 page components are registered with
 | GET | `/courses` | `pages::courses` | `courses.index` |
 | GET | `/history` | `pages::history` | `history` |
 | GET | `/settings/health` | `pages::settings.health` | `health.show` |
+| GET | `/search` | `pages::search` | `search` |
 | GET | `/thumbnails/{video}` | `ThumbnailController` | `thumbnails.show` |
 | GET | `/avatars/{channel}` | `AvatarController` | `avatars.show` |
 | GET | `/music/{mix}/thumbnail` | `MixThumbnailController` | `mixes.thumbnail` |
@@ -34,6 +35,7 @@ Route::middleware('auth')->group(function (): void {
     Route::livewire('videos', 'pages::videos')->name('videos.index');
     Route::livewire('courses', 'pages::courses')->name('courses.index');
     Route::livewire('history', 'pages::history')->name('history');
+    Route::livewire('search', 'pages::search')->name('search');
 
     Route::get('thumbnails/{video}', ThumbnailController::class)->name('thumbnails.show');
     Route::get('avatars/{channel}', AvatarController::class)->name('avatars.show');
@@ -801,6 +803,27 @@ backups. See [02-architecture.md](02-architecture.md#error-handling-and-degradat
 It has no buttons of its own: it links to "Refresh all" on the feed and the channels page. It
 is linked from the settings navigation only, with no badge or count anywhere else.
 
+## Screen 9 — Search (`/search`)
+
+Getting something back out of the archive: "that video about bridge foundations". Reached
+from the sidebar.
+
+- A search box (`q`, a `#[Url]` property, so `/search?q=bridge+clay` is linkable) and the same
+  channel dropdown as the feed (`channel`, also `#[Url]`). Changing either goes back to page 1.
+- It searches the **archived** title and description of every viewable video
+  (`Video::scopeViewable()`: no Shorts, nothing hidden, unavailable, live or upcoming) from
+  every channel in the archive, including disabled ones and ones kept only for the reading list.
+  Sampled-out and snoozed videos are found too: they are archived, just not in the feed.
+- Every word must appear, in the title or the description. `LIKE` with `!` as the escape
+  character, so `%` and `_` in a query are literal, on SQLite and MySQL alike. No full-text
+  index; at this size it isn't needed.
+- Results are the feed's `video-card`s in the same grid and pager, `published_at DESC` and
+  `feed.per_page` to a page. **No relevance ranking**: rule 3 says the app never works out an
+  order for you.
+- Nothing typed, nothing listed: this is not another feed. No match reads "Nothing in your
+  archive matches 'x'." and never suggests looking on YouTube.
+- `/` focuses the search box.
+
 ## Image routes
 
 ```php
@@ -854,9 +877,10 @@ Tailwind v4 and Flux Free only, staying with the starter kit's existing look.
 ## Keyboard
 
 Kept minimal: `g f` → feed, `g c` → channels, `/` focuses whatever this page's one text
-control is (the channel filter on the feed, the add form on the channels page), `?` opens a
-list of the shortcuts that work on the current page, and `Esc` closes any modal (Flux default).
-On the music page `Space` plays or pauses the last mix you played. No j/k card-by-card navigation — that's a scrolling-speed
+control is (the channel filter on the feed, the add form on the channels page, the search box
+on the search page), `?` opens a list of the shortcuts that work on the current page, and `Esc`
+closes any modal (Flux default). On the music page `Space` plays or pauses the last mix you
+played. No j/k card-by-card navigation — that's a scrolling-speed
 feature, and speed isn't the goal.
 
 The watch page adds player keys on top: `Space`/`k` play–pause, `←`/`→` seek by

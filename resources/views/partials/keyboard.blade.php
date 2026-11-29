@@ -60,7 +60,7 @@
             }
 
             // Whatever this page's one text control is: the channel filter on
-            // the feed, the add form on the channels page.
+            // the feed, the add form on the channels page, the search box.
             if (event.key === '/') {
                 const target = document.querySelector('[data-calm-focus]');
 
@@ -80,7 +80,7 @@
         __('Anywhere') => [
             ['g', 'f', __('Go to the feed')],
             ['g', 'c', __('Go to channels')],
-            ['/', null, __('Focus the channel filter, or the add form')],
+            ['/', null, __('Focus the channel filter, the add form or the search box')],
             ['?', null, __('Show this list')],
             ['Esc', null, __('Close a modal, or stop the countdown')],
         ],
