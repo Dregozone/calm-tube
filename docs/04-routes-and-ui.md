@@ -900,6 +900,12 @@ Tailwind v4 and Flux Free only, staying with the starter kit's existing look.
   channel page only, never as a badge in the nav — a number that grows in the corner of the
   screen is a notification by another name.
 - **`wire:navigate`** on all internal links for snappy transitions without a JS framework.
+- **On the home screen:** `public/manifest.webmanifest` (linked from `partials/head`, with
+  `theme-color` for light and dark and the Apple meta tags) lets a phone add Calm Tube as an
+  icon that opens full screen on `/feed`. The icons are made from `favicon.svg`, one of them
+  maskable. There is deliberately no service worker: no offline mode and no push
+  notifications. Links that leave the app ("Open on YouTube", `target="_blank"`) still open
+  outside it.
 
 ## Keyboard
 
