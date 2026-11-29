@@ -15,6 +15,7 @@ All app routes sit behind `auth`. Livewire 4 page components are registered with
 | GET | `/music` | `pages::music` | `music` |
 | GET | `/videos` | `pages::videos` | `videos.index` |
 | GET | `/courses` | `pages::courses` | `courses.index` |
+| GET | `/history` | `pages::history` | `history` |
 | GET | `/thumbnails/{video}` | `ThumbnailController` | `thumbnails.show` |
 | GET | `/avatars/{channel}` | `AvatarController` | `avatars.show` |
 | GET | `/music/{mix}/thumbnail` | `MixThumbnailController` | `mixes.thumbnail` |
@@ -31,6 +32,7 @@ Route::middleware('auth')->group(function (): void {
     Route::livewire('music', 'pages::music')->name('music');
     Route::livewire('videos', 'pages::videos')->name('videos.index');
     Route::livewire('courses', 'pages::courses')->name('courses.index');
+    Route::livewire('history', 'pages::history')->name('history');
 
     Route::get('thumbnails/{video}', ThumbnailController::class)->name('thumbnails.show');
     Route::get('avatars/{channel}', AvatarController::class)->name('avatars.show');
@@ -765,6 +767,26 @@ Every course on Personal Assistant's reading list in one place, so spare time go
   button (`App\Livewire\ReadingListPage`). When Personal Assistant does not answer, the line
   beside Refresh reads "Last updated 3 hours ago (couldn't reach Personal Assistant)" and the
   courses stay as they were. With none, the page says "No courses in your reading list."
+
+## Screen 8 — History (`/history`)
+
+What you actually watched, looking backwards only. A plain link in the sidebar; never on the
+feed, and no count or badge anywhere.
+
+**By day** (the default): watched videos, `watched_at DESC`, from every channel including
+disabled ones, as the feed's `video-card`s with its pager and `feed.per_page`. Each page is
+grouped under "Today", "Yesterday", or the date ("Tuesday 24 Nov", with the year once it is
+not this one), in the app timezone. Un-watching a card here (for something marked by mistake)
+takes it off the list: the card dispatches `video-unwatched`, which only this page listens for.
+
+**By month** (`?view=months`): for each month you watched anything in, newest first, the number
+of videos, their total length, and the three channels you watched most. The total is each
+video's **length**, not the time it took at your channel's speed, and the page says so.
+Months are counted in the app timezone.
+
+Strictly retrospective and neutral: no streaks, goals, targets, comparisons with last month or
+encouragement. It describes; it never nudges. And, as everywhere, nothing here suggests a
+video: no "watch again", no "more from this channel".
 
 ## Image routes
 

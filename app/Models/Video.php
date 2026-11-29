@@ -269,6 +269,14 @@ class Video extends Model
     /**
      * @param  Builder<$this>  $query
      */
+    public function scopeWatched(Builder $query): void
+    {
+        $query->whereNotNull('watched_at');
+    }
+
+    /**
+     * @param  Builder<$this>  $query
+     */
     public function scopeUnwatched(Builder $query): void
     {
         $query->whereNull('watched_at');
