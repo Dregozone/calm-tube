@@ -334,6 +334,7 @@ new #[Title('Feed')] class extends Component
 
         return $this->feedQuery()
             ->with('channel')
+            ->withExists('notes')
             ->when(
                 $this->sort === 'oldest',
                 fn (Builder $query): Builder => $query->orderBy('published_at'),
@@ -374,6 +375,7 @@ new #[Title('Feed')] class extends Component
 
         $videos = Video::query()
             ->with('channel')
+            ->withExists('notes')
             ->whereKey($ids)
             ->get()
             ->sortBy(fn (Video $video): int|false => array_search($video->id, $ids, true))

@@ -126,6 +126,8 @@ The home of the app. One reverse-chronological grid across all enabled channels.
 **Card anatomy** — thumbnail (archived, `/thumbnails/{id}`), duration badge bottom-right,
 archived title (2 lines, then truncate), channel avatar + display name, relative date.
 Watched cards are dimmed to ~55% opacity with a "watched" marker; hover reveals the actions.
+A video you have written a note on carries a small, quiet pencil at the end of its meta line;
+no count, nothing else.
 
 **Filters:** `all | unwatched | saved` segmented control, a sort dropdown and a channel
 dropdown. On a phone the tabs share one row with a single filter button instead: sort and
@@ -285,6 +287,14 @@ later are never followed.
 **"Open on YouTube"** links to `https://www.youtube.com/watch?v={id}`, `target="_blank"`,
 `rel="noopener noreferrer"`. Always present, never hidden — it's the pressure valve that makes
 the rest of the app's restrictions tolerable.
+
+**Your notes:** under the actions, a plain list of your notes on the video and a box to add
+one (`components/⚡video-notes`, `video_notes`). **At the current time** pins the note being
+written to where the player is (the watch page exposes `window.calmCurrentTime()`); a pinned
+note starts with its timestamp, a `data-calm-seek` button like the description's. Each note can
+be edited (emptying it deletes it) or deleted after a confirm. Ctrl/⌘+Enter adds or saves;
+Escape cancels an edit. Several notes per video rather than one field, so each can carry its
+own moment.
 
 ### The end-of-video panel
 
@@ -881,7 +891,7 @@ from the sidebar.
   (`Video::scopeViewable()`: no Shorts, nothing hidden, unavailable, live or upcoming) from
   every channel in the archive, including disabled ones and ones kept only for the reading list.
   Sampled-out and snoozed videos are found too: they are archived, just not in the feed.
-- Every word must appear, in the title or the description. `LIKE` with `!` as the escape
+- Every word must appear, in the title, the description or one of your notes on the video. `LIKE` with `!` as the escape
   character, so `%` and `_` in a query are literal, on SQLite and MySQL alike. No full-text
   index; at this size it isn't needed.
 - Results are the feed's `video-card`s in the same grid and pager, `published_at DESC` and

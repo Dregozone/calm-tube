@@ -12,7 +12,7 @@ use Livewire\WithPagination;
 
 /**
  * Finding something you already archived: the archived titles and
- * descriptions of every channel, followed or not. Never YouTube itself, and
+ * descriptions of every channel, followed or not, and your notes on them. Never YouTube itself, and
  * never an order the app works out: newest first, always.
  */
 new #[Title('Search')] class extends Component
@@ -60,7 +60,8 @@ new #[Title('Search')] class extends Component
     }
 
     /**
-     * Every word must appear, in the title or the description. LIKE is plenty
+     * Every word must appear, in the title, the description or one of your
+     * notes on the video. LIKE is plenty
      * at this size, and behaves the same on SQLite and MySQL; `!` is the
      * escape character because a backslash means different things to each.
      *
@@ -71,6 +72,7 @@ new #[Title('Search')] class extends Component
         $query = Video::query()
             ->viewable()
             ->with('channel')
+            ->withExists('notes')
             ->when($this->channel !== '', fn (Builder $query): Builder => $query
                 ->whereHas('channel', fn (Builder $channelQuery): Builder => $channelQuery
                     ->where('youtube_channel_id', $this->channel)));
@@ -80,7 +82,9 @@ new #[Title('Search')] class extends Component
 
             $query->where(fn (Builder $termQuery): Builder => $termQuery
                 ->whereRaw("title LIKE ? ESCAPE '!'", [$pattern])
-                ->orWhereRaw("description LIKE ? ESCAPE '!'", [$pattern]));
+                ->orWhereRaw("description LIKE ? ESCAPE '!'", [$pattern])
+                ->orWhereHas('notes', fn (Builder $noteQuery): Builder => $noteQuery
+                    ->whereRaw("body LIKE ? ESCAPE '!'", [$pattern])));
         }
 
         return $query
@@ -94,7 +98,7 @@ new #[Title('Search')] class extends Component
     <flux:heading size="xl" level="1">{{ __('Search') }}</flux:heading>
 
     <flux:text class="mt-1">
-        {{ __('The archived titles and descriptions of every channel you have kept, newest first.') }}
+        {{ __('The archived titles and descriptions of every channel you have kept, and your own notes, newest first.') }}
     </flux:text>
 
     <div class="mt-5 flex flex-wrap items-center gap-2">

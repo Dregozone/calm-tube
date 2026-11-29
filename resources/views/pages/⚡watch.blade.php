@@ -602,6 +602,8 @@ new class extends Component
             </flux:text>
         @endif
 
+        <livewire:video-notes :video="$this->video" :wire:key="'notes-'.$this->video->id" />
+
         @if ($this->chapters !== [])
             <div x-data="{ expanded: false }" class="mt-6 border-t border-zinc-200 pt-6 dark:border-zinc-700">
                 <flux:button x-on:click="expanded = ! expanded" size="xs" variant="subtle">
@@ -1103,7 +1105,11 @@ new class extends Component
                     : frame.requestFullscreen?.();
             };
 
-            // Timestamps in the description and the chapter list. Delegated,
+            // Where the player is, for a note pinned to the current time.
+            window.calmCurrentTime = () => Math.floor(player.getCurrentTime?.() ?? 0);
+            signal.addEventListener('abort', () => delete window.calmCurrentTime);
+
+            // Timestamps in the description, the chapter list and your notes. Delegated,
             // because Livewire re-renders the description beneath us.
             document.addEventListener('click', (event) => {
                 const target = event.target instanceof Element ? event.target.closest('[data-calm-seek]') : null;

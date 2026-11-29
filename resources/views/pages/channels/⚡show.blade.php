@@ -181,6 +181,7 @@ new class extends Component
     {
         return $this->archive()
             ->with('channel')
+            ->withExists('notes')
             ->when($this->filter === 'unwatched', fn (Builder $query) => $query->unwatched())
             ->when($this->filter === 'set-aside', fn (Builder $query) => $query->setAside())
             ->when($this->filter === 'snoozed', fn (Builder $query) => $query->snoozed())
