@@ -23,9 +23,15 @@ on SQLite; deployed to Laravel Forge on MySQL, where the filesystem is wiped on 
 
 ## Status
 
-Design complete. A full failing test suite exists, written ahead of the implementation — the
-project is built TDD-style by making those tests pass, phase by phase. Start at Phase 0 in
-[06-implementation-plan.md](06-implementation-plan.md).
+Built and in daily use, locally and in production. Phases 0–10 of
+[06-implementation-plan.md](06-implementation-plan.md) are done; that file is now a record of
+how the app was built and of its testing strategy, not a to-do list. Much has shipped since:
+sampling, snoozing and weekly picks for noisy channels, the music, videos (reading list) and
+courses pages, resuming, saved for later, and the feed's sorts.
+
+New work comes from GitHub issues, most of them drawn from the prioritised list in
+[08-opportunities.md](08-opportunities.md). Each change comes with its own tests; there is no
+longer a pre-written failing suite to make pass.
 
 ## The three rules that make this app what it is
 
