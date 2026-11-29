@@ -114,6 +114,25 @@ class ReadingListSync
     }
 
     /**
+     * Sends a course's progress to Personal Assistant, which takes 0 to 99,
+     * and keeps the same figure here once it has. If Personal Assistant does
+     * not take it, nothing changes here either.
+     *
+     * @throws ReadingListException
+     */
+    public function recordCourseProgress(ReadingListCourse $course, int $percent): void
+    {
+        $percent = max(0, min(99, $percent));
+
+        $this->client->setProgress($course->reading_list_id, $percent);
+
+        $course->forceFill([
+            'percent_complete' => $percent,
+            'progress_recorded_at' => now(),
+        ])->save();
+    }
+
+    /**
      * @param  class-string<ReadingListItem|ReadingListCourse>  $model
      * @param  list<array<string, mixed>>  $rows
      */

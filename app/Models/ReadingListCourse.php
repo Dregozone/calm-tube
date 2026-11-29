@@ -2,12 +2,14 @@
 
 namespace App\Models;
 
+use App\Support\ReadingListNotes;
 use Carbon\CarbonImmutable;
 use Database\Factories\ReadingListCourseFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\HtmlString;
 
 /**
  * A course on Personal Assistant's reading list (category "Course"), as it
@@ -21,6 +23,9 @@ use Illuminate\Database\Eloquent\Model;
  * @property string $title
  * @property string|null $url
  * @property string|null $notes
+ * @property string|null $resume_url
+ * @property string|null $resume_note
+ * @property CarbonImmutable|null $progress_recorded_at
  * @property int $important
  * @property int $urgent
  * @property int|null $estimated_minutes
@@ -30,6 +35,10 @@ use Illuminate\Database\Eloquent\Model;
  * @property CarbonImmutable|null $updated_at
  * @property-read int $priority
  * @property-read string|null $duration_for_humans
+ * @property-read int|null $minutes_left
+ * @property-read string|null $time_left_for_humans
+ * @property-read string|null $continue_url
+ * @property-read HtmlString $notes_html
  */
 #[Fillable([
     'reading_list_id',
@@ -41,6 +50,9 @@ use Illuminate\Database\Eloquent\Model;
     'estimated_minutes',
     'percent_complete',
     'position',
+    'resume_url',
+    'resume_note',
+    'progress_recorded_at',
 ])]
 class ReadingListCourse extends Model
 {
@@ -91,6 +103,11 @@ class ReadingListCourse extends Model
         return $this->percent_complete > 0 && ! $this->isFinished();
     }
 
+    public function isNotStarted(): bool
+    {
+        return $this->percent_complete === 0;
+    }
+
     /**
      * Personal Assistant's priority: important × urgent.
      *
@@ -110,6 +127,51 @@ class ReadingListCourse extends Model
     }
 
     /**
+     * What is left of the estimate at the progress recorded so far.
+     *
+     * @return Attribute<int|null, never>
+     */
+    protected function minutesLeft(): Attribute
+    {
+        return Attribute::get(function (): ?int {
+            if ($this->estimated_minutes === null || $this->estimated_minutes <= 0) {
+                return null;
+            }
+
+            return (int) ceil($this->estimated_minutes * (100 - min(100, $this->percent_complete)) / 100);
+        });
+    }
+
+    /**
+     * @return Attribute<string|null, never>
+     */
+    protected function timeLeftForHumans(): Attribute
+    {
+        return Attribute::get(fn (): ?string => self::formatMinutes($this->minutes_left));
+    }
+
+    /**
+     * The lesson you saved as where you are up to, or else the course itself.
+     *
+     * @return Attribute<string|null, never>
+     */
+    protected function continueUrl(): Attribute
+    {
+        return Attribute::get(fn (): ?string => $this->resume_url ?? $this->url);
+    }
+
+    /**
+     * The notes as safe HTML: Personal Assistant keeps them as rich text, and
+     * none of that markup is trusted.
+     *
+     * @return Attribute<HtmlString, never>
+     */
+    protected function notesHtml(): Attribute
+    {
+        return Attribute::get(fn (): HtmlString => app(ReadingListNotes::class)->toHtml($this->notes));
+    }
+
+    /**
      * @return array<string, string>
      */
     protected function casts(): array
@@ -121,6 +183,7 @@ class ReadingListCourse extends Model
             'estimated_minutes' => 'integer',
             'percent_complete' => 'integer',
             'position' => 'integer',
+            'progress_recorded_at' => 'datetime',
         ];
     }
 }
