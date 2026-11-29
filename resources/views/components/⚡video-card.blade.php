@@ -193,6 +193,8 @@ new class extends Component
                 · {{ $video->published_at->diffForHumans() }}
                 @if ($video->isSnoozed())
                     · {{ __('snoozed') }}
+                @elseif ($video->isMuted())
+                    · {{ __('muted') }}
                 @elseif ($video->isSetAside())
                     · {{ __('set aside') }}
                 @endif

@@ -4,6 +4,7 @@ use App\Enums\SamplePeriod;
 use App\Models\Channel;
 use App\Models\ChannelGroup;
 use Illuminate\Database\Eloquent\Collection;
+use App\Services\ChannelMuter;
 use App\Services\ChannelSampler;
 use Flux\Flux;
 use Illuminate\Validation\Rule;
@@ -45,6 +46,9 @@ new class extends Component
 
     public string $newGroupName = '';
 
+    /** Words or phrases never wanted from this channel, one a line. */
+    public string $mutedWords = '';
+
     #[On('edit-channel')]
     public function edit(int $channelId): void
     {
@@ -59,11 +63,12 @@ new class extends Component
         $this->sampleNote = $channel->sample_note ?? '';
         $this->groupId = $channel->channel_group_id === null ? '' : (string) $channel->channel_group_id;
         $this->newGroupName = '';
+        $this->mutedWords = implode("\n", $channel->mutedWords());
         $this->resetErrorBag();
         $this->editOpen = true;
     }
 
-    public function save(ChannelSampler $sampler): void
+    public function save(ChannelSampler $sampler, ChannelMuter $muter): void
     {
         $channel = Channel::findOrFail($this->editingId);
 
@@ -82,7 +87,13 @@ new class extends Component
             'sampleNote' => ['nullable', 'string', 'max:2000'],
             'groupId' => ['nullable', Rule::in(['new', ...ChannelGroup::query()->pluck('id')->map(fn (int $id): string => (string) $id)])],
             'newGroupName' => ['exclude_unless:groupId,new', 'required', 'string', 'max:64'],
+            'mutedWords' => ['nullable', 'string', 'max:2000'],
         ]);
+
+        $words = array_values(array_unique(array_filter(
+            array_map(fn (string $line): string => trim($line), preg_split('/\R/u', $this->mutedWords) ?: []),
+            fn (string $word): bool => $word !== '',
+        )));
 
         $groupId = match ($this->groupId) {
             '' => null,
@@ -100,6 +111,7 @@ new class extends Component
             'sample_period' => SamplePeriod::from($this->samplePeriod),
             'sample_note' => trim($this->sampleNote) === '' ? null : trim($this->sampleNote),
             'channel_group_id' => $groupId,
+            'muted_words' => $words === [] ? null : $words,
         ])->save();
 
         // A group nobody is in any more is gone, so the feed's filter never
@@ -108,6 +120,8 @@ new class extends Component
 
         // Applied to what is already here, not only to the next refresh:
         // setting a limit and seeing the feed unchanged would read as broken.
+        // Muted words first, so the limit counts only what is left.
+        $muted = $muter->apply($channel->fresh());
         $setAside = $sampler->apply($channel->fresh());
 
         $this->editOpen = false;
@@ -116,9 +130,12 @@ new class extends Component
         // Whichever page opened this re-renders with the new settings.
         $this->dispatch('channel-saved');
 
-        Flux::toast(text: $channel->isSampled() && $setAside > 0
-            ? "Saved {$channel->display_name}. {$setAside} videos set aside."
-            : "Saved {$channel->display_name}.");
+        $said = array_filter([
+            $channel->isSampled() && $setAside > 0 ? "{$setAside} videos set aside." : null,
+            $muted > 0 ? trans_choice(':count video muted.|:count videos muted.', $muted) : null,
+        ]);
+
+        Flux::toast(text: trim("Saved {$channel->display_name}. ".implode(' ', $said)));
     }
 
     /**
@@ -230,6 +247,14 @@ new class extends Component
                         />
                     @endif
                 @endif
+
+                <flux:textarea
+                    wire:model="mutedWords"
+                    rows="3"
+                    :label="__('Muted words')"
+                    :placeholder="__('reacts').PHP_EOL.__('podcast clip')"
+                    :description="__('One word or phrase a line. A video with any of them in its title, in any case, stays on the channel page under Muted and out of your feed. Never one you have watched or started.')"
+                />
 
                 @error('sampleLimit')
                     <flux:text class="text-red-600 dark:text-red-400">{{ $message }}</flux:text>

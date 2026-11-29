@@ -19,7 +19,7 @@ new class extends Component
 
     public Channel $channel;
 
-    /** all | unwatched | set-aside | snoozed */
+    /** all | unwatched | set-aside | muted | snoozed */
     #[Url]
     public string $filter = 'all';
 
@@ -151,6 +151,12 @@ new class extends Component
         return $this->archive()->setAside()->count();
     }
 
+    #[Computed]
+    public function mutedCount(): int
+    {
+        return $this->archive()->muted()->count();
+    }
+
     public function youtubeUrl(): string
     {
         return 'https://www.youtube.com/channel/'.$this->channel->youtube_channel_id;
@@ -183,6 +189,7 @@ new class extends Component
             ->with('channel')
             ->when($this->filter === 'unwatched', fn (Builder $query) => $query->unwatched())
             ->when($this->filter === 'set-aside', fn (Builder $query) => $query->setAside())
+            ->when($this->filter === 'muted', fn (Builder $query) => $query->muted())
             ->when($this->filter === 'snoozed', fn (Builder $query) => $query->snoozed())
             ->orderByDesc('published_at')
             ->paginate((int) config('calm-tube.feed.per_page'));
@@ -305,6 +312,10 @@ new class extends Component
 
                     @if ($this->setAsideCount > 0)
                         <flux:radio value="set-aside">{{ __('Set aside') }}</flux:radio>
+                    @endif
+
+                    @if ($this->mutedCount > 0)
+                        <flux:radio value="muted">{{ __('Muted') }}</flux:radio>
                     @endif
 
                     @if ($this->snoozedCount > 0)

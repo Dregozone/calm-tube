@@ -30,6 +30,7 @@ channels ──< videos
 | `playback_rate` | float | yes | `null` | Speed every video from this channel plays at; null is normal |
 | `outro_seconds` | smallint | yes | `null` | Length of the plug that ends every upload; the video counts as finished that many seconds early. Null plays to the end |
 | `sample_limit` | integer | yes | `null` | Uploads a day that reach the feed; null is all of them |
+| `muted_words` | text (JSON list) | yes | `null` | Words or phrases never wanted from this channel; matched case-insensitively against archived titles |
 | `feed_etag` | string | yes | null | For conditional RSS requests |
 | `feed_last_modified` | string | yes | null | For conditional RSS requests |
 | `last_refreshed_at` | timestamp | yes | null | Last **successful** refresh |
@@ -58,6 +59,7 @@ directly.
 | `duration_seconds` | integer | yes | null | Null = unknown (no API key, quota, or live) |
 | `resume_seconds` | integer | yes | null | How far in you got; null means not started, or finished |
 | `sampled_out_at` | timestamp | yes | null | Held back by the channel's sample limit; still archived |
+| `muted_at` | timestamp | yes | null | Set aside for a muted word in its archived title; excluded by `scopeInFeed()`, not `scopeViewable()`. Factory state `muted()` |
 | `saved_for_later_at` | timestamp | yes | null | Saved from the watch page: off the feed's Unwatched tab, on its All and Saved tabs. Cleared when watched or hidden |
 | `on_reading_list_at` | timestamp | yes | null | Set once the video has been on the reading list, and never cleared: it is the videos page's from then on, never in the feed and never counted by a sample limit |
 | `thumbnail_url` | string | yes | null | Source URL; fallback when no local file |
