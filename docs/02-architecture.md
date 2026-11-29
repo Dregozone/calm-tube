@@ -8,7 +8,7 @@ Everything below is installed; the design adds no Composer or npm dependencies.
 | --- | --- | --- |
 | Runtime | PHP | 8.4 |
 | Framework | Laravel | 13.33 |
-| Database | SQLite (`database/database.sqlite`) | — |
+| Database | SQLite locally (`database/database.sqlite`), MySQL in production | — |
 | UI | Livewire single-file page components | 4.4 |
 | Components | Flux UI Free | 2.20 |
 | CSS | Tailwind | 4.3 |
@@ -282,40 +282,23 @@ Every line carries `channel_id` and, where relevant, `video_id`, so `php artisan
 
 ## Configuration
 
-All tuning lives in `config/calm-tube.php`, with a minimal `.env` surface:
+All tuning lives in `config/calm-tube.php`, where every value carries a comment saying why it
+is what it is; that file, not this one, is the reference. In outline:
 
-```php
-return [
-    'api_key' => env('YOUTUBE_API_KEY'),
+| Section | Holds |
+| --- | --- |
+| `api_key` | `YOUTUBE_API_KEY` |
+| `refresh` | `try_feed`, HTTP timeout and retries, the per-channel time budget, how long refresh runs are kept, and the auto-refresh after render |
+| `shorts` | Whether to probe, `probe_max_seconds` (180), `fallback_max_seconds` (60) |
+| `images` | The `images` disk (the database, via `archived_images`) and its path |
+| `player` | Playback rates, countdown, autoplay, end-card mask, seek step |
+| `ai` | Provider (Ollama, or OpenRouter when its key is set), model, timeout |
+| `weekly` | When a week closes, grace days, how much history the model sees |
+| `feed` | `per_page` (18), the default filter (unwatched), snooze length |
+| `reading_list` | How often to sync, and the percentages for done and finished |
+| `import` | The one-time import token |
+| `embed` | Origins allowed to frame the app |
 
-    'refresh' => [
-        'timeout' => 10,             // seconds, per HTTP request
-        'retries' => 2,
-        'retry_delay' => 1000,       // ms
-    ],
-
-    'shorts' => [
-        'probe' => true,             // false = duration rule only
-        'probe_max_seconds' => 180,  // above this it is never a Short; no request made
-        'fallback_max_seconds' => 60, // used when the probe cannot answer
-    ],
-
-    'images' => [
-        'preferred' => ['maxresdefault', 'mqdefault'],
-        'disk' => 'local',
-        'path' => 'calm-tube',
-    ],
-
-    'feed' => [
-        'per_page' => 24,
-    ],
-];
-```
-
-`.env` gains exactly one key:
-
-```
-YOUTUBE_API_KEY=
-```
-
-The app must boot, migrate and run with that line absent or empty.
+The `.env` surface is `YOUTUBE_API_KEY`, `OPENROUTER_API_KEY` (production only) and
+`CALM_IMPORT_TOKEN` (only for the one-time import). The app must boot, migrate and run with all
+of them absent or empty.

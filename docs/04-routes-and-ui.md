@@ -111,12 +111,12 @@ The home of the app. One reverse-chronological grid across all enabled channels.
 │  ┌────────────────────┐  ┌────────────────────┐  ┌────────────────────┐      │
 │  │        ...         │  │        ...         │  │        ...         │      │
 │                                                                              │
-│                   Showing 1–24 of 312                                        │
+│                   Showing 1–18 of 312                                        │
 │                        [ ← Previous ]   [ Next → ]                           │
 └──────────────────────────────────────────────────────────────────────────────┘
 ```
 
-**Grid:** 1 column on mobile, 2 on `md`, 3 on `xl`. 24 per page. Cards are 16:9.
+**Grid:** 1 column on mobile, 2 on `md`, 3 on `xl`. 18 per page (`calm-tube.feed.per_page`). Cards are 16:9.
 
 **Card anatomy** — thumbnail (archived, `/thumbnails/{id}`), duration badge bottom-right,
 archived title (2 lines, then truncate), channel avatar + display name, relative date.
@@ -819,8 +819,9 @@ Tailwind v4 and Flux Free only, staying with the starter kit's existing look.
 ## Keyboard
 
 Kept minimal: `g f` → feed, `g c` → channels, `/` focuses whatever this page's one text
-control is (the channel filter on the feed, the add form on the channels page), and `Esc`
-closes any modal (Flux default). No j/k card-by-card navigation — that's a scrolling-speed
+control is (the channel filter on the feed, the add form on the channels page), `?` opens a
+list of the shortcuts that work on the current page, and `Esc` closes any modal (Flux default).
+On the music page `Space` plays or pauses the last mix you played. No j/k card-by-card navigation — that's a scrolling-speed
 feature, and speed isn't the goal.
 
 The watch page adds player keys on top: `Space`/`k` play–pause, `←`/`→` seek by

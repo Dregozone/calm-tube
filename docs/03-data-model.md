@@ -1,7 +1,9 @@
 # 03 — Data Model
 
-SQLite, three tables. Existing starter-kit tables (`users`, `sessions`, `cache`, `jobs`,
-`passkeys`) are untouched.
+SQLite locally, MySQL in production. It started as three tables; the app's own tables are
+now `channels`, `videos`, `refresh_runs`, `channel_digests`, `mixes`, `reading_list_items`,
+`reading_list_courses` and `archived_images`. Existing starter-kit tables (`users`, `sessions`,
+`cache`, `jobs`, `passkeys`) are untouched.
 
 ```
 channels ──< videos
@@ -186,6 +188,21 @@ case-insensitively and trimmed), as it last answered. Filled by the same refresh
 
 When the reading list was last refreshed is kept in the cache
 (`calm-tube.reading-list.refreshed_at`); a cleared cache only means the next visit refreshes it.
+
+## `channel_digests`
+
+One row per closed week of a channel sampled by the week: which videos it kept
+(`picked_video_ids`, JSON), how they were chosen (`method`: the model, or by length when it
+could not answer) and which `model` answered. Unique on `channel_id` + `week_starts_on`, so a
+week is settled once. Cascades with its channel. See
+[04-routes-and-ui.md](04-routes-and-ui.md#picking-a-channels-week).
+
+## `archived_images`
+
+The `images` disk. Each row is one archived thumbnail or avatar: its `path` (unique), the
+image as base64 in `contents`, `mime_type` and `size`. Production's filesystem is wiped on
+every deploy, so the archive lives in the database. Left out of the emailed backup, which
+would otherwise be too large to send.
 
 ## `refresh_runs`
 
