@@ -14,9 +14,17 @@ new class extends Component
      */
     public function toggleWatched(): void
     {
-        $this->video->isWatched()
-            ? $this->video->forceFill(['watched_at' => null])->save()
-            : $this->video->forceFill(['watched_at' => now(), 'saved_for_later_at' => null])->save();
+        if ($this->video->isWatched()) {
+            $this->video->forceFill(['watched_at' => null])->save();
+
+            // Only the history page listens: there, a video marked by
+            // mistake should leave the list rather than linger on it.
+            $this->dispatch('video-unwatched');
+
+            return;
+        }
+
+        $this->video->forceFill(['watched_at' => now(), 'saved_for_later_at' => null])->save();
     }
 
     public function hide(): void
