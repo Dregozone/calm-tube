@@ -1,5 +1,7 @@
 <?php
 
+use App\Models\Channel;
+use App\Models\ChannelGroup;
 use Livewire\Livewire;
 
 beforeEach(function (): void {
@@ -34,4 +36,68 @@ it('is on the feed, so a channel can be edited from a card', function (): void {
 
 it('is on the channel list', function (): void {
     Livewire::test('pages::channels.index')->assertSeeLivewire('channel-editor');
+});
+
+describe('groups', function (): void {
+    it('puts a channel in a new group', function (): void {
+        $channel = calmChannel();
+
+        Livewire::test('channel-editor')
+            ->call('edit', $channel->id)
+            ->set('groupId', 'new')
+            ->set('newGroupName', 'Learning')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        expect($channel->fresh()->group->name)->toBe('Learning');
+    });
+
+    it('puts a channel in an existing group, and takes it out again', function (): void {
+        $group = ChannelGroup::factory()->create(['name' => 'Unwind']);
+        $channel = calmChannel();
+        Channel::factory()->create(['channel_group_id' => $group->id]);
+
+        Livewire::test('channel-editor')
+            ->call('edit', $channel->id)
+            ->set('groupId', (string) $group->id)
+            ->call('save');
+
+        expect($channel->fresh()->channel_group_id)->toBe($group->id);
+
+        Livewire::test('channel-editor')
+            ->call('edit', $channel->id)
+            ->assertSet('groupId', (string) $group->id)
+            ->set('groupId', '')
+            ->call('save');
+
+        expect($channel->fresh()->channel_group_id)->toBeNull();
+    });
+
+    it('removes a group nobody is in any more', function (): void {
+        $group = ChannelGroup::factory()->create();
+        $channel = calmChannel(['channel_group_id' => $group->id]);
+
+        Livewire::test('channel-editor')
+            ->call('edit', $channel->id)
+            ->set('groupId', '')
+            ->call('save');
+
+        expect(ChannelGroup::query()->count())->toBe(0);
+    });
+
+    it('needs a name for a new group', function (): void {
+        Livewire::test('channel-editor')
+            ->call('edit', calmChannel()->id)
+            ->set('groupId', 'new')
+            ->call('save')
+            ->assertHasErrors('newGroupName');
+    });
+
+    it('refuses a group that does not exist', function (): void {
+        Livewire::test('channel-editor')
+            ->call('edit', calmChannel()->id)
+            ->set('groupId', '999')
+            ->call('save')
+            ->assertHasErrors('groupId');
+    });
 });

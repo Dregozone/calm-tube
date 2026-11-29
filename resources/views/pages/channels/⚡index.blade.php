@@ -110,6 +110,17 @@ new #[Title('Channels')] class extends Component
             : "{$channel->display_name} is hidden from your feed. Nothing was deleted.");
     }
 
+    /**
+     * Silences one channel on the stopped-watching list for a whole window.
+     */
+    public function keep(int $channelId): void
+    {
+        $channel = Channel::findOrFail($channelId);
+        $channel->forceFill(['dormant_kept_at' => now()])->save();
+
+        session()->flash('status', "Keeping {$channel->display_name}. It won't be listed again for ".config('calm-tube.channels.dormant_after_days').' days.');
+    }
+
     public function snooze(int $channelId): void
     {
         $channel = Channel::findOrFail($channelId);
@@ -203,6 +214,7 @@ new #[Title('Channels')] class extends Component
         return [
             'channels' => Channel::query()
                 ->followed()
+                ->with('group')
                 ->withCount([
                     'videos',
                     'videos as set_aside_count' => fn ($query) => $query->setAside(),
@@ -213,6 +225,11 @@ new #[Title('Channels')] class extends Component
                 ->get()
                 // By the name you see, which may be your own rather than
                 // YouTube's, so a renamed channel sits where you look for it.
+                ->sortBy(fn (Channel $channel): string => mb_strtolower($channel->display_name))
+                ->values(),
+            'dormant' => Channel::query()
+                ->dormant(now()->subDays((int) config('calm-tube.channels.dormant_after_days')))
+                ->get()
                 ->sortBy(fn (Channel $channel): string => mb_strtolower($channel->display_name))
                 ->values(),
         ];
@@ -258,6 +275,41 @@ new #[Title('Channels')] class extends Component
             {{ __('Paste any YouTube channel link, an @handle, or a link to one of its videos.') }}
         </flux:text>
     </div>
+
+    {{-- The one suggestion the app makes, and only here: follow less. --}}
+    @if ($dormant->isNotEmpty())
+        <div class="mt-6 rounded-xl border border-zinc-200 p-4 dark:border-zinc-700">
+            <flux:heading size="lg">
+                {{ __('Nothing watched from these in :days days', ['days' => config('calm-tube.channels.dormant_after_days')]) }}
+            </flux:heading>
+
+            <flux:text size="sm" class="mt-1">
+                {{ __('They kept publishing; you did not watch any of it. Disabling keeps everything archived.') }}
+            </flux:text>
+
+            <ul class="mt-3 divide-y divide-zinc-200 dark:divide-zinc-700">
+                @foreach ($dormant as $quiet)
+                    <li class="flex items-center gap-3 py-2" wire:key="dormant-{{ $quiet->id }}">
+                        <img
+                            src="{{ route('avatars.show', $quiet) }}"
+                            alt=""
+                            class="size-8 shrink-0 rounded-full bg-zinc-200 object-cover dark:bg-zinc-700"
+                        />
+
+                        <flux:text class="min-w-0 flex-1 truncate">{{ $quiet->display_name }}</flux:text>
+
+                        <flux:button wire:click="keep({{ $quiet->id }})" size="sm" variant="subtle">
+                            {{ __('Keep') }}
+                        </flux:button>
+
+                        <flux:button wire:click="toggleEnabled({{ $quiet->id }})" size="sm" icon="eye-slash">
+                            {{ __('Disable') }}
+                        </flux:button>
+                    </li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
 
     @if ($channels->isEmpty())
         <flux:text class="mt-8 block text-center">
@@ -343,6 +395,9 @@ new #[Title('Channels')] class extends Component
                             @endif
                             @if ($channel->handle)
                                 · {{ $channel->handle }}
+                            @endif
+                            @if ($channel->group)
+                                · {{ $channel->group->name }}
                             @endif
                             @if ($channel->playback_rate !== null)
                                 · {{ $channel->effective_playback_rate }}×

@@ -2,6 +2,7 @@
 
 use App\Jobs\RefreshChannel;
 use App\Models\Channel;
+use App\Models\ChannelGroup;
 use App\Models\Video;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
@@ -337,7 +338,8 @@ it('loads each card without querying per video', function (): void {
     Livewire::test('pages::feed');
     $queries = count(DB::getQueryLog());
 
-    expect($queries)->toBeLessThan(10);
+    // A fixed handful (one of them the channel groups for the filter), never one per card.
+    expect($queries)->toBeLessThan(11);
 });
 
 it('redirects a guest to the login page', function (): void {
@@ -749,5 +751,56 @@ describe('remaining watch time', function (): void {
         Livewire::test('pages::feed')
             ->assertViewHas('remaining', fn (?string $remaining): bool => $remaining === null)
             ->assertDontSee('remaining');
+    });
+});
+
+describe('the group filter', function (): void {
+    beforeEach(function (): void {
+        $this->learning = ChannelGroup::factory()->create(['name' => 'Learning']);
+        $teacher = Channel::factory()->create(['channel_group_id' => $this->learning->id]);
+        $loose = Channel::factory()->create();
+
+        Video::factory()->for($teacher)->create(['title' => 'A lesson', 'duration_seconds' => 600]);
+        Video::factory()->for($loose)->create(['title' => 'Ungrouped thing', 'duration_seconds' => 1200]);
+    });
+
+    it('narrows the feed and the time left to one group', function (): void {
+        Livewire::withQueryParams(['group' => (string) $this->learning->id, 'filter' => 'all'])
+            ->test('pages::feed')
+            ->assertSee('A lesson')
+            ->assertDontSee('Ungrouped thing')
+            ->assertViewHas('remaining', '0:10');
+    });
+
+    it('still shows channels with no group under all channels', function (): void {
+        Livewire::withQueryParams(['filter' => 'all'])
+            ->test('pages::feed')
+            ->assertSee('A lesson')
+            ->assertSee('Ungrouped thing')
+            ->assertViewHas('remaining', '0:30');
+    });
+
+    it('is remembered like the other filters', function (): void {
+        Livewire::test('pages::feed')->set('group', (string) $this->learning->id);
+
+        expect(session('calm-tube.feed.group'))->toBe((string) $this->learning->id);
+
+        Livewire::withQueryParams([])->test('pages::feed')->assertSet('group', (string) $this->learning->id);
+    });
+
+    it('forgets a remembered group that no longer exists', function (): void {
+        session()->put('calm-tube.feed.group', '999');
+
+        Livewire::withQueryParams([])->test('pages::feed')->assertSet('group', '');
+    });
+
+    it('offers the filter only once a group exists', function (): void {
+        Livewire::test('pages::feed')->assertSee('All groups');
+
+        ChannelGroup::query()->update(['name' => 'Gone']);
+        Channel::query()->update(['channel_group_id' => null]);
+        ChannelGroup::query()->delete();
+
+        Livewire::test('pages::feed')->assertDontSee('All groups');
     });
 });

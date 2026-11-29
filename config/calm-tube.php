@@ -223,6 +223,21 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Channels
+    |--------------------------------------------------------------------------
+    |
+    | The channels page lists channels that published in this many days and
+    | that you watched nothing from, with Disable beside each. Following fewer
+    | is the one suggestion this app makes, and only there.
+    |
+    */
+
+    'channels' => [
+        'dormant_after_days' => 90,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Reading List
     |--------------------------------------------------------------------------
     |

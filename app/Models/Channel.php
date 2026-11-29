@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Facades\Storage;
@@ -28,6 +29,8 @@ use Illuminate\Support\Facades\Storage;
  * @property string|null $uploads_playlist_id
  * @property bool $is_enabled
  * @property bool $is_followed
+ * @property int|null $channel_group_id
+ * @property CarbonImmutable|null $dormant_kept_at
  * @property float|null $playback_rate
  * @property int|null $outro_seconds
  * @property int|null $sample_limit
@@ -54,6 +57,8 @@ use Illuminate\Support\Facades\Storage;
     'uploads_playlist_id',
     'is_enabled',
     'is_followed',
+    'channel_group_id',
+    'dormant_kept_at',
     'playback_rate',
     'outro_seconds',
     'sample_limit',
@@ -100,6 +105,12 @@ class Channel extends Model
         return $this->hasMany(Video::class);
     }
 
+    /** @return BelongsTo<ChannelGroup, $this> */
+    public function group(): BelongsTo
+    {
+        return $this->belongsTo(ChannelGroup::class, 'channel_group_id');
+    }
+
     /** @return HasMany<ChannelDigest, $this> */
     public function digests(): HasMany
     {
@@ -137,6 +148,30 @@ class Channel extends Model
     public function scopeFollowed(Builder $query): void
     {
         $query->where('is_followed', true);
+    }
+
+    /**
+     * Channels you have stopped watching: enabled, followed for longer than
+     * the window, publishing in it, and with nothing watched in it. A channel
+     * that posted nothing is quiet, not unwatched, so it is never listed.
+     * "Keep" silences one for a whole window, after which it is asked about
+     * again if still nothing has been watched.
+     *
+     * @param  Builder<$this>  $query
+     */
+    public function scopeDormant(Builder $query, CarbonInterface $since): void
+    {
+        $query->enabled()
+            ->followed()
+            ->where('created_at', '<', $since)
+            ->where(fn (Builder $kept): Builder => $kept
+                ->whereNull('dormant_kept_at')
+                ->orWhere('dormant_kept_at', '<', $since))
+            ->whereHas('videos', fn (Builder $videos): Builder => $videos
+                ->viewable()
+                ->where('published_at', '>=', $since))
+            ->whereDoesntHave('videos', fn (Builder $videos): Builder => $videos
+                ->where('watched_at', '>=', $since));
     }
 
     /**
@@ -247,6 +282,7 @@ class Channel extends Model
             'last_refreshed_at' => 'datetime',
             'snoozed_from' => 'datetime',
             'snoozed_until' => 'datetime',
+            'dormant_kept_at' => 'datetime',
         ];
     }
 }
