@@ -243,6 +243,33 @@ describe('the description', function (): void {
 
         Livewire::test('pages::watch', ['video' => $video])->assertOk();
     });
+
+    it('turns a timestamp into a control that seeks the player', function (): void {
+        $video = watchable(['description' => 'The demo starts at 4:12.', 'duration_seconds' => 900]);
+
+        $this->get(route('videos.watch', $video))
+            ->assertSee('<button type="button" data-calm-seek="252"', escape: false)
+            ->assertSee('[data-calm-seek]', escape: false)
+            ->assertSee('player.seekTo(Number(target.dataset.calmSeek), true)', escape: false);
+    });
+
+    it('lists the chapters from the archived description', function (): void {
+        $video = watchable([
+            'description' => "0:00 Intro\n2:30 How it fails\n8:15 The fix",
+            'duration_seconds' => 900,
+        ]);
+
+        Livewire::test('pages::watch', ['video' => $video])
+            ->assertSee('Show chapters')
+            ->assertSeeInOrder(['Intro', 'How it fails', 'The fix'])
+            ->assertSee('data-calm-seek="495"', escape: false);
+    });
+
+    it('shows no chapters when the description has no chapter list', function (): void {
+        $video = watchable(['description' => 'Skip to 4:12.', 'duration_seconds' => 900]);
+
+        Livewire::test('pages::watch', ['video' => $video])->assertDontSee('Show chapters');
+    });
 });
 
 describe('videos that will not play', function (): void {
@@ -524,6 +551,39 @@ describe('playback speed', function (): void {
         Livewire::test('pages::watch', ['video' => $video])->set('playbackRate', '');
 
         expect($channel->fresh()->playback_rate)->toBeNull();
+    });
+
+    it('steps the speed up and down with the keys, saving it on the channel', function (): void {
+        $video = watchable();
+
+        $page = Livewire::test('pages::watch', ['video' => $video])
+            ->call('stepPlaybackRate', 1)
+            ->assertSet('playbackRate', '1.25')
+            ->assertDispatched('playback-rate-changed', rate: 1.25);
+
+        expect($video->channel->fresh()->playback_rate)->toBe(1.25);
+
+        $page->call('stepPlaybackRate', -1)->assertSet('playbackRate', '');
+
+        expect($video->channel->fresh()->playback_rate)->toBeNull();
+    });
+
+    it('stops at either end of the rates the player accepts', function (float $rate, int $direction, float $expected): void {
+        $channel = calmChannel(['playback_rate' => $rate]);
+        $video = Video::factory()->for($channel)->create();
+
+        Livewire::test('pages::watch', ['video' => $video])->call('stepPlaybackRate', $direction);
+
+        expect($channel->fresh()->effective_playback_rate)->toBe($expected);
+    })->with([
+        'the fastest' => [2.0, 1, 2.0],
+        'normal speed' => [1.0, -1, 1.0],
+    ]);
+
+    it('binds < and > on the watch page', function (): void {
+        $this->get(route('videos.watch', watchable()))
+            ->assertSee('$wire.stepPlaybackRate(-1)', escape: false)
+            ->assertSee('$wire.stepPlaybackRate(1)', escape: false);
     });
 
     it('refuses a rate the player would not accept', function (): void {

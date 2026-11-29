@@ -39,11 +39,6 @@ video watched when it reaches the channel's outro, and a reading list video coun
 at `reading_list.finished_at_percent` (95%). A general percentage threshold for every video is
 still deferred: the manual button and the outro cover most of it.
 
-### Clickable timestamps in descriptions
-
-`04:12` in a description could call `player.seekTo(252)`. Genuinely useful for long videos,
-and low risk. Deferred purely to keep Phase 8 small.
-
 ### ~~A "watch later" queue~~ — built as "Saved for later"
 
 Distinct from unwatched: things you've decided to watch another time. Originally left out for
