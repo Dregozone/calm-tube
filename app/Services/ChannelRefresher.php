@@ -15,6 +15,7 @@ use App\Support\FeedEntry;
 use App\Support\FeedResponse;
 use App\Support\RefreshResult;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -31,6 +32,14 @@ class ChannelRefresher
      * misjudged trigger cannot run away through a channel's whole history.
      */
     private const int OVERFLOW_LIMIT = 200;
+
+    /**
+     * When the RSS feed last answered, and when a refresh last had to use the
+     * uploads playlist instead, for the health page.
+     */
+    public const string FEED_ANSWERED_AT_KEY = 'calm-tube.health.feed_answered_at';
+
+    public const string UPLOADS_USED_AT_KEY = 'calm-tube.health.uploads_used_at';
 
     public function __construct(
         private readonly RssFeedClient $feeds,
@@ -53,6 +62,8 @@ class ChannelRefresher
         } catch (FeedUnavailableException $exception) {
             return $this->refreshFromUploads($channel, $run, $exception);
         }
+
+        Cache::forever(self::FEED_ANSWERED_AT_KEY, now()->toIso8601String());
 
         $created = $feed->notModified
             ? new Collection
@@ -202,6 +213,8 @@ class ChannelRefresher
         if (! $this->api->isConfigured()) {
             return $this->fail($channel, $run, $exception->getMessage());
         }
+
+        Cache::forever(self::UPLOADS_USED_AT_KEY, now()->toIso8601String());
 
         Log::channel('calm')->warning('Feed unavailable, using the uploads playlist', [
             'channel_id' => $channel->youtube_channel_id,
