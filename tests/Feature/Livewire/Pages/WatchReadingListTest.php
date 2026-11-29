@@ -46,8 +46,8 @@ it('celebrates the end of a reading list video instead of counting down', functi
         ->assertSee('data-celebrate="1"', escape: false)
         ->assertSee("Nice one, that's one off the list!")
         ->assertSee('Watch the bridge one')
-        ->assertSee('Mark as watched')
-        ->assertSee('Not now');
+        ->assertSee('Marking it as watched in Personal Assistant')
+        ->assertDontSee('Not now');
 });
 
 it('counts down as before at the end of a feed video', function (): void {

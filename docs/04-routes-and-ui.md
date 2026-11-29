@@ -401,8 +401,10 @@ the countdown, wherever it was opened from:
              │                                        │
              │    <the reading list item's title>     │
              │                                        │
-             │          [ Mark as watched ]           │
-             │          [     Not now     ]           │
+             │   Marked as watched. It's off your     │
+             │   videos page.                         │
+             │          [ Back to videos ]            │
+             │          [      Close     ]            │
              │                                        │
              └────────────────────────────────────────┘
 ```
@@ -411,10 +413,12 @@ It counts as finished at the real end, at the channel's outro, or once it passes
 `calm-tube.reading_list.finished_at_percent` (95%), since the last few percent are usually
 credits. Nothing leaves the page by itself.
 
-**Mark as watched** sets the item to 90% in Personal Assistant. That is as far as anything but
-Personal Assistant may take an item — it alone completes them — and at 90% the row is plainly
-finished when you scroll the list there. Success says so and the card leaves the videos page;
-failure says so and the card stays. **Not now**, the backdrop or Escape closes it.
+Finishing it is what marks it: as the celebration opens, the item is set to 90% in Personal
+Assistant without a click, once per viewing ("Marking it as watched in Personal Assistant…"
+while it waits). That is as far as anything but Personal Assistant may take an item — it alone
+completes them — and at 90% the row is plainly finished, ready for you to complete it there.
+Success says so and the card leaves the videos page; failure says so, the card stays, and
+**Try again** sends it once more. **Close**, the backdrop or Escape closes it.
 
 ### Watch states
 
@@ -775,6 +779,10 @@ videos here is an easy way into the backlog.
   are excluded (Calm Tube's rule, not the list's), and so is any item at 90% or more, which is
   done as far as this page is concerned. A video that turns out to be a Short once archived is
   left out too.
+- **Time left.** The heading reads `Videos · 1:25 left`: the same figure as the feed's, the sum
+  of each archived video's card time (channel speed applied, outro left off, only what is left
+  of one you are part way through). A video listed twice counts once; one already watched here,
+  or not archived yet, counts nothing. Nothing to add up, and it is left off.
 - **Each card.** The reading list item's own title, the video's archived thumbnail and the
   time it takes to watch, its category, and its progress on the list. Clicking plays it in the
   ordinary watch page. In the list's own order, which is its priority.

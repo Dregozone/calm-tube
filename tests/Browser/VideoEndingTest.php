@@ -69,6 +69,7 @@ function readingListWatchPage(): mixed
 }
 
 it('celebrates when a reading list video ends', function (): void {
+    fakeReadingListProgress();
     $page = readingListWatchPage();
 
     $page->script('window.calmEndVideo()');
@@ -92,13 +93,12 @@ it('still counts down when a feed video ends', function (): void {
         ->assertNotPresent('#calm-celebrate');
 });
 
-it('confirms when Personal Assistant takes the video off the list', function (): void {
+it('marks the video watched in Personal Assistant as soon as it ends', function (): void {
     fakeReadingListProgress();
     $page = readingListWatchPage();
 
     $page->script('window.calmEndVideo()');
-    $page->click('#calm-celebrate-done')
-        ->assertSee("Marked as watched. It's off your videos page.");
+    $page->assertSee("Marked as watched. It's off your videos page.");
 
     Http::assertSent(fn (Request $request): bool => $request->url() === readingListEndpoint('/42')
         && $request['percent_complete'] === 90);
@@ -109,16 +109,18 @@ it('says so when Personal Assistant does not take it', function (): void {
     $page = readingListWatchPage();
 
     $page->script('window.calmEndVideo()');
-    $page->click('#calm-celebrate-done')
-        ->assertSee("Personal Assistant didn't take it, so it's still on your list.");
+    $page->assertSee("Personal Assistant didn't take it, so it's still on your list.")
+        ->assertVisible('#calm-celebrate-retry');
 
     expect(ReadingListItem::query()->sole()->percent_complete)->toBe(0);
 });
 
-it('closes the modal on Not now', function (): void {
+it('closes the modal on Close', function (): void {
+    fakeReadingListProgress();
     $page = readingListWatchPage();
 
     $page->script('window.calmEndVideo()');
-    $page->click('#calm-celebrate-later')
+    $page->assertSee('Marked as watched')
+        ->click('#calm-celebrate-dismiss')
         ->assertMissing('#calm-celebrate');
 });

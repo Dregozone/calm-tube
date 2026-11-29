@@ -136,6 +136,43 @@ describe('refreshing', function (): void {
     });
 });
 
+describe('time left to watch', function (): void {
+    it('adds up what is left of every video, at each channel\'s speed', function (): void {
+        // 20 minutes at double speed: 10.
+        $fast = Channel::factory()->unfollowed()->create(['playback_rate' => 2.0]);
+        $doubled = Video::factory()->for($fast)->create(['duration_seconds' => 1200]);
+        ReadingListItem::factory()->forVideo($doubled->youtube_video_id)->create(['position' => 0]);
+
+        // 30 minutes, 10 of them watched: 20.
+        readingListVideo(['position' => 1], ['duration_seconds' => 1800, 'resume_seconds' => 600]);
+
+        Livewire::test('pages::videos')
+            ->assertViewHas('remaining', '0:30')
+            ->assertSee('0:30 left');
+    });
+
+    it('counts nothing for a video already watched, or one not archived yet', function (): void {
+        readingListVideo(['position' => 0], ['duration_seconds' => 600]);
+        readingListVideo(['position' => 1], ['duration_seconds' => 6000, 'watched_at' => now()]);
+        ReadingListItem::factory()->create(['position' => 2]);
+
+        Livewire::test('pages::videos')->assertViewHas('remaining', '0:10');
+    });
+
+    it('counts a video listed twice once', function (): void {
+        $item = readingListVideo(['position' => 0], ['duration_seconds' => 600]);
+        ReadingListItem::factory()->forVideo($item->youtube_video_id)->create(['position' => 1]);
+
+        Livewire::test('pages::videos')->assertViewHas('remaining', '0:10');
+    });
+
+    it('leaves the heading alone when there is nothing to add up', function (): void {
+        Livewire::test('pages::videos')
+            ->assertViewHas('remaining', null)
+            ->assertDontSee(' left');
+    });
+});
+
 it('explains what is missing before Personal Assistant is set up', function (): void {
     config()->set('services.reading_list.url');
 

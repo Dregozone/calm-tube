@@ -2,6 +2,7 @@
 
 use App\Livewire\ReadingListPage;
 use App\Models\ReadingListItem;
+use App\Models\Video;
 use App\Services\ReadingList\ReadingListSync;
 use Illuminate\Support\Collection;
 use Livewire\Attributes\Title;
@@ -14,13 +15,43 @@ new #[Title('Videos')] class extends ReadingListPage
     public function with(): array
     {
         $sync = app(ReadingListSync::class);
+        $items = $this->items();
 
         return [
-            'items' => $this->items(),
+            'items' => $items,
+            'remaining' => $this->remainingForHumans($items),
             'configured' => $sync->isConfigured(),
             'lastRefreshedAt' => $sync->lastRefreshedAt(),
             'stale' => $sync->isConfigured() && $sync->isStale(),
         ];
+    }
+
+    /**
+     * What it would take to watch everything still on the page, as H:MM, the
+     * same figure the feed's heading gives: each video at its channel's
+     * speed, without its outro, and only what is left of one you are part
+     * way through. A video listed twice counts once, and one you have
+     * already watched here counts nothing. Null when there is nothing to add
+     * up, rather than a heading claiming 0:00.
+     *
+     * @param  Collection<int, ReadingListItem>  $items
+     */
+    private function remainingForHumans(Collection $items): ?string
+    {
+        $seconds = $items
+            ->pluck('video')
+            ->filter()
+            ->unique('id')
+            ->reject(fn (Video $video): bool => $video->isWatched())
+            ->sum(fn (Video $video): int => (int) $video->watching_seconds);
+
+        $minutes = (int) round($seconds / 60);
+
+        if ($minutes === 0) {
+            return null;
+        }
+
+        return sprintf('%d:%02d', intdiv($minutes, 60), $minutes % 60);
     }
 
     /**
@@ -44,7 +75,13 @@ new #[Title('Videos')] class extends ReadingListPage
 <section class="w-full" @if ($stale) wire:init="autoRefresh" @endif>
     <div class="flex flex-wrap items-start justify-between gap-4">
         <div>
-            <flux:heading size="xl" level="1">{{ __('Videos') }}</flux:heading>
+            <flux:heading size="xl" level="1">
+                {{ __('Videos') }}
+
+                @if ($remaining)
+                    <span class="font-normal text-zinc-500 dark:text-zinc-400" title="{{ __('Time left to watch everything here, at each channel’s speed') }}">· {{ $remaining }} {{ __('left') }}</span>
+                @endif
+            </flux:heading>
 
             <flux:text class="mt-1">
                 {{ __('The YouTube videos on your reading list. Finish one to take it off.') }}
