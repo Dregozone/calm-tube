@@ -135,15 +135,32 @@ describe('saved for later', function (): void {
             ->assertViewHas('videos', fn ($videos): bool => $videos->pluck('id')->all() === [$kept->id]);
     });
 
-    it('shows saved, unwatched and watched videos on the all tab', function (): void {
+    it('shows unwatched and saved videos together on the all tab, but not watched ones', function (): void {
         $channel = calmChannel();
         $unwatched = Video::factory()->for($channel)->create(['published_at' => '2026-03-03 12:00:00']);
         $saved = Video::factory()->for($channel)->savedForLater()->create(['published_at' => '2026-03-02 12:00:00']);
-        $watched = Video::factory()->for($channel)->create(['published_at' => '2026-03-01 12:00:00', 'watched_at' => now()]);
+        Video::factory()->for($channel)->create(['published_at' => '2026-03-01 12:00:00', 'watched_at' => now()]);
 
         Livewire::test('pages::feed')
             ->set('filter', 'all')
-            ->assertViewHas('videos', fn ($videos): bool => $videos->pluck('id')->all() === [$unwatched->id, $saved->id, $watched->id]);
+            ->assertViewHas('videos', fn ($videos): bool => $videos->pluck('id')->all() === [$unwatched->id, $saved->id]);
+    });
+
+    it('says you are caught up on the all tab once everything is watched', function (): void {
+        Video::factory()->for(calmChannel())->watched()->create();
+
+        Livewire::test('pages::feed')
+            ->set('filter', 'all')
+            ->assertSee('caught up');
+    });
+
+    it('points to saved videos when the unwatched tab is caught up', function (): void {
+        Video::factory()->for(calmChannel())->savedForLater()->create();
+
+        Livewire::test('pages::feed')
+            ->set('filter', 'unwatched')
+            ->assertSee('caught up')
+            ->assertSee('Show what you saved');
     });
 
     it('counts saved videos in the time remaining on the all tab', function (): void {

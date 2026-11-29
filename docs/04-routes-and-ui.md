@@ -141,8 +141,9 @@ they are remembered in the session too, so coming back from a video lands on the
 Changing any of them resets to page 1.
 
 **Saved for later:** "Save for later" on the watch page sets `saved_for_later_at`, which moves
-the video off the Unwatched tab and onto Saved; All still shows it, as All shows everything in
-the feed, watched or not. It is only somewhere to put a video for
+the video off the Unwatched tab and onto Saved; All still shows it, as All is everything still
+to watch, saved or not. Watched videos are left off every feed tab and are found on their
+channel's page instead. It is only somewhere to put a video for
 another time: watching it, or hiding it, clears the flag, and marking it unwatched again does not
 bring it back.
 
@@ -156,7 +157,7 @@ last either way. These are orders you choose; the app never picks one for you.
 to watch — `Feed (3:25 remaining)`, shortened to `Feed (3:25)` below `sm`. It is the sum of each
 unwatched video's card time (channel speed applied, outro left off, only what is left of one
 you are part way through) across every page, not just the one on screen. Watched videos count
-nothing, so the All and Unwatched tabs agree; the channel filter narrows it. Nothing to add up,
+nothing; All adds the saved videos to Unwatched's figure; the channel filter narrows it. Nothing to add up,
 and the parenthesis is left off rather than claiming `0:00`.
 
 **No Shorts filter exists**, because Shorts are never stored in a displayable state. This is
@@ -188,7 +189,8 @@ jump. The count line makes the finiteness visible — that's the calm part.
 
 **Empty — filter matches nothing**
 
-> Nothing unwatched. You're all caught up. → `[ Show all videos ]`
+> You're all caught up. What you have watched is kept on each channel's page.
+> → `[ Show what you saved ]` (Unwatched tab only, and only when something is saved)
 
 A deliberately terminal, satisfying message. No "discover more" anything.
 
