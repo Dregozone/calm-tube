@@ -15,6 +15,7 @@ All app routes sit behind `auth`. Livewire 4 page components are registered with
 | GET | `/music` | `pages::music` | `music` |
 | GET | `/videos` | `pages::videos` | `videos.index` |
 | GET | `/courses` | `pages::courses` | `courses.index` |
+| GET | `/settings/health` | `pages::settings.health` | `health.show` |
 | GET | `/thumbnails/{video}` | `ThumbnailController` | `thumbnails.show` |
 | GET | `/avatars/{channel}` | `AvatarController` | `avatars.show` |
 | GET | `/music/{mix}/thumbnail` | `MixThumbnailController` | `mixes.thumbnail` |
@@ -765,6 +766,18 @@ Every course on Personal Assistant's reading list in one place, so spare time go
   button (`App\Livewire\ReadingListPage`). When Personal Assistant does not answer, the line
   beside Refresh reads "Last updated 3 hours ago (couldn't reach Personal Assistant)" and the
   courses stay as they were. With none, the page says "No courses in your reading list."
+
+## Settings → Health (`/settings/health`)
+
+A read-only list, one line per dependency, each marked ok, not ok, or (where there is nothing
+to judge yet) neither, with a plain sentence and a timestamp where one is known: refreshes,
+channels (naming any failing, or not refreshed for `health.stale_after_hours`), the RSS feed
+versus the uploads-playlist fallback, the API key, quota used today out of the limit, Shorts
+detection, AI provider and model, the last weekly pick, the reading list's last sync, and
+backups. See [02-architecture.md](02-architecture.md#error-handling-and-degradation).
+
+It has no buttons of its own: it links to "Refresh all" on the feed and the channels page. It
+is linked from the settings navigation only, with no badge or count anywhere else.
 
 ## Image routes
 
