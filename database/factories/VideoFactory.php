@@ -129,6 +129,14 @@ class VideoFactory extends Factory
     }
 
     /**
+     * Set aside for a muted word in its title.
+     */
+    public function muted(): static
+    {
+        return $this->state(fn (): array => ['muted_at' => now()]);
+    }
+
+    /**
      * Has been on the reading list, so it lives on the videos page alone.
      */
     public function onReadingList(): static

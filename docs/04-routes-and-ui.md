@@ -567,6 +567,9 @@ emptied name field means "go back to what YouTube calls it", so it is stored as 
 than an empty string. Speed is the same setting the watch page writes, offered here too
 because the list is where you think about a channel as a whole.
 
+**Muted words** (added later): a textarea, one word or phrase a line; see
+[Muted words](#muted-words).
+
 **Group** (added later): a channel can be in at most one channel group ("Learning", "Unwind").
 The select lists the groups there are, "No group", and "A new group…", which asks for a name.
 A group nobody is in any more is deleted when the editor saves, so the feed's filter never
@@ -681,6 +684,26 @@ its own filter tab there, and is one click away. The feed says what the rule did
 quietly dropping things: how many videos published **this week** (since Monday) the limits set
 aside, with a link to the channels. This week rather than all time, because it is the pool a
 weekly channel is still to be picked from and it shows how hard the limits are filtering now.
+
+### Muted words
+
+Some channels mix what you came for with things you never want: "reacts", "LIVE", "podcast
+clip", or "#shorts" in the title of a Short that slipped past the probe. **Muted words** in the
+channel editor takes one word or phrase a line (`channels.muted_words`, a JSON list). A video
+whose **archived** title contains any of them, case-insensitively and anywhere in it, is set
+aside with `videos.muted_at` (`App\Services\ChannelMuter`). No model is involved, and it only
+ever reduces.
+
+- Like `sampled_out_at`, `muted_at` is excluded by `scopeInFeed()` and not by
+  `scopeViewable()`: a muted video stays on its channel page under its own **Muted** tab.
+- It is applied as a refresh stores new videos (before the sample limit, from
+  `ChannelSampler::applyTo()`), and to everything the channel holds whenever the editor saves,
+  so taking a word off the list brings its videos straight back.
+- A video you have watched or started (`scopeTouched()`) is never muted.
+- A muted video takes no place under a sample limit: muting clears its `sampled_out_at`, and the
+  daily and weekly limits only count unmuted videos.
+- The feed says what it did in one line, under sampling's: "Muted words set aside 3 videos
+  published this week." with a link to the channels. The two counts come from one query.
 
 ### Snoozing a channel
 

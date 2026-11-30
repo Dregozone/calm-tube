@@ -36,6 +36,7 @@ use Illuminate\Support\Facades\Storage;
  * @property int|null $sample_limit
  * @property SamplePeriod $sample_period
  * @property string|null $sample_note
+ * @property list<string>|null $muted_words
  * @property CarbonImmutable|null $snoozed_from
  * @property CarbonImmutable|null $snoozed_until
  * @property string|null $feed_etag
@@ -64,6 +65,7 @@ use Illuminate\Support\Facades\Storage;
     'sample_limit',
     'sample_period',
     'sample_note',
+    'muted_words',
     'snoozed_from',
     'snoozed_until',
     'feed_etag',
@@ -204,6 +206,39 @@ class Channel extends Model
     }
 
     /**
+     * The muted words that mean anything: trimmed, lower-cased, no blanks
+     * and no repeats.
+     *
+     * @return list<string>
+     */
+    public function mutedWords(): array
+    {
+        $words = array_map(
+            fn (mixed $word): string => mb_strtolower(trim((string) $word)),
+            $this->muted_words ?? [],
+        );
+
+        return array_values(array_unique(array_filter($words, fn (string $word): bool => $word !== '')));
+    }
+
+    /**
+     * Whether an archived title has one of the muted words in it, anywhere
+     * and in any case.
+     */
+    public function mutes(string $title): bool
+    {
+        $title = mb_strtolower($title);
+
+        foreach ($this->mutedWords() as $word) {
+            if (str_contains($title, $word)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * Only some of this channel's uploads reach the feed.
      */
     public function isSampled(): bool
@@ -283,6 +318,7 @@ class Channel extends Model
             'snoozed_from' => 'datetime',
             'snoozed_until' => 'datetime',
             'dormant_kept_at' => 'datetime',
+            'muted_words' => 'array',
         ];
     }
 }
