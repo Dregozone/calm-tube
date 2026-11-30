@@ -313,6 +313,19 @@ describe('refreshing', function (): void {
             ->assertSee('No new videos');
     });
 
+    it('closes the report once it has been read', function (): void {
+        Storage::fake('images');
+        fakeFeed('feed-empty.xml');
+        calmChannel();
+
+        Livewire::test('pages::feed')
+            ->call('refreshAll')
+            ->assertSee('No new videos')
+            ->call('dismissStatus')
+            ->assertSet('status', null)
+            ->assertDontSee('No new videos');
+    });
+
     it('reports a channel that failed without hiding the ones that worked', function (): void {
         Storage::fake('images');
         // No key, so the unreachable feed has no uploads playlist to fall back to.
@@ -426,6 +439,16 @@ describe('clearing a page', function (): void {
             ->call('undoBulk');
 
         expect(Video::query()->whereNull('watched_at')->count())->toBe(4);
+    });
+
+    it('offers no undo once its message is closed', function (): void {
+        Video::factory()->for(calmChannel())->count(2)->create();
+
+        Livewire::test('pages::feed')
+            ->call('markPageWatched')
+            ->call('dismissStatus')
+            ->assertSet('undoable', [])
+            ->assertDontSee('Undo');
     });
 
     it('puts back only what it marked, never what you had already watched', function (): void {

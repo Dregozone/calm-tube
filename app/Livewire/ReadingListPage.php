@@ -39,6 +39,15 @@ abstract class ReadingListPage extends Component
         }
     }
 
+    /**
+     * Closes the message under the heading once it has been read, as a
+     * reload used to.
+     */
+    public function dismissStatus(): void
+    {
+        $this->status = null;
+    }
+
     protected function fetch(ReadingListSync $sync): bool
     {
         $this->error = null;

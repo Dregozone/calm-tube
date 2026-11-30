@@ -170,7 +170,20 @@ new #[Title('Courses')] class extends ReadingListPage
     </div>
 
     @if ($status)
-        <flux:callout variant="success" icon="check-circle" class="mt-4">{{ $status }}</flux:callout>
+        <flux:callout variant="success" icon="check-circle" class="mt-4">
+            {{ $status }}
+
+            <x-slot name="controls">
+                <flux:button
+                    wire:click="dismissStatus"
+                    size="xs"
+                    variant="subtle"
+                    icon="x-mark"
+                    title="{{ __('Close') }}"
+                    aria-label="{{ __('Close') }}"
+                />
+            </x-slot>
+        </flux:callout>
     @endif
 
     @if ($progressError)

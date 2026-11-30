@@ -456,6 +456,7 @@ new class extends Component
                             @if ($this->nextUnwatched)
                                 <flux:button
                                     :href="route('videos.watch', $this->nextUnwatched)"
+                                    wire:navigate
                                     variant="subtle"
                                     size="sm"
                                     class="!text-white"
@@ -710,7 +711,7 @@ new class extends Component
                 <div id="calm-celebrate-saved" class="mt-6 hidden flex-col gap-2">
                     <flux:text>{{ __("Marked as watched. It's off your videos page.") }}</flux:text>
 
-                    <flux:button :href="route('videos.index')" variant="primary" class="mt-2">
+                    <flux:button :href="route('videos.index')" wire:navigate variant="primary" class="mt-2">
                         {{ __('Back to videos') }}
                     </flux:button>
 

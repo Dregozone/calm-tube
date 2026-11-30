@@ -248,7 +248,22 @@ new #[Title('Channels')] class extends Component
     </div>
 
     @if (session('status'))
-        <flux:callout variant="secondary" class="mt-4">{{ session('status') }}</flux:callout>
+        {{-- Flashed, so it is gone on the next request anyway: closing it
+             only needs to hide it. --}}
+        <flux:callout variant="secondary" class="mt-4" x-data="{ shown: true }" x-show="shown">
+            {{ session('status') }}
+
+            <x-slot name="controls">
+                <flux:button
+                    x-on:click="shown = false"
+                    size="xs"
+                    variant="subtle"
+                    icon="x-mark"
+                    title="{{ __('Close') }}"
+                    aria-label="{{ __('Close') }}"
+                />
+            </x-slot>
+        </flux:callout>
     @endif
 
     <div class="mt-6 rounded-xl border border-zinc-200 p-4 dark:border-zinc-700">

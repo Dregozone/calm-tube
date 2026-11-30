@@ -97,6 +97,16 @@ describe('refreshing', function (): void {
             ->assertSee('Reading list refreshed.');
     });
 
+    it('closes the refresh message once it has been read', function (): void {
+        fakeReadingList([]);
+
+        Livewire::test('pages::videos')
+            ->call('refresh')
+            ->assertSee('Reading list refreshed.')
+            ->call('dismissStatus')
+            ->assertDontSee('Reading list refreshed.');
+    });
+
     it('shows the list it has when Personal Assistant is down', function (): void {
         readingListVideo(['title' => 'Kept from last time']);
         fakeReadingListDown();

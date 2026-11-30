@@ -127,6 +127,16 @@ new class extends Component
         $this->resetPage();
     }
 
+    /**
+     * Closes the message under the heading once it has been read, as a
+     * reload used to.
+     */
+    public function dismissStatus(): void
+    {
+        $this->status = null;
+        $this->undoable = [];
+    }
+
     #[Computed]
     public function total(): int
     {
@@ -269,6 +279,17 @@ new class extends Component
                     </flux:button>
                 @endif
             </div>
+
+            <x-slot name="controls">
+                <flux:button
+                    wire:click="dismissStatus"
+                    size="xs"
+                    variant="subtle"
+                    icon="x-mark"
+                    title="{{ __('Close') }}"
+                    aria-label="{{ __('Close') }}"
+                />
+            </x-slot>
         </flux:callout>
     @endif
 

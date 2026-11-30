@@ -175,6 +175,17 @@ new #[Title('Feed')] class extends Component
     }
 
     /**
+     * Closes the message under the heading once it has been read, as a
+     * reload used to. An app installed to a phone's home screen has no
+     * reload, so without this the message stays in the way.
+     */
+    public function dismissStatus(): void
+    {
+        $this->status = null;
+        $this->undoable = [];
+    }
+
+    /**
      * Refreshes a feed nobody has looked at for a while, once the page has
      * already rendered.
      *
@@ -488,6 +499,17 @@ new #[Title('Feed')] class extends Component
                     </flux:button>
                 @endif
             </div>
+
+            <x-slot name="controls">
+                <flux:button
+                    wire:click="dismissStatus"
+                    size="xs"
+                    variant="subtle"
+                    icon="x-mark"
+                    title="{{ __('Close') }}"
+                    aria-label="{{ __('Close') }}"
+                />
+            </x-slot>
         </flux:callout>
     @endif
 
