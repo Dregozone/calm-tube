@@ -20,6 +20,8 @@ function healthCheck(string $label): HealthCheck
 }
 
 it('is linked from settings and renders every line', function (): void {
+    $this->freezeTime();
+
     calmChannel(['last_refreshed_at' => now()]);
 
     $page = $this->get(route('health.show'))->assertOk();
