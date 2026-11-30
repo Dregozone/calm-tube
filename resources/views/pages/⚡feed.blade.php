@@ -5,6 +5,8 @@ use App\Jobs\RefreshChannel;
 use App\Models\Channel;
 use App\Models\ChannelGroup;
 use App\Models\Video;
+use App\Services\FeedProblems;
+use App\Services\YouTube\ShortsCanary;
 use App\Support\RefreshResult;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
@@ -206,6 +208,8 @@ new #[Title('Feed')] class extends Component
                 return;
             }
 
+            app(ShortsCanary::class)->checkIfDue();
+
             $this->refreshQueue = $channels
                 ->sortBy(fn (Channel $channel): int => $channel->last_refreshed_at?->getTimestamp() ?? 0)
                 ->modelKeys();
@@ -280,8 +284,29 @@ new #[Title('Feed')] class extends Component
         return $last === null || Date::parse($last)->lt(now()->subHours($hours));
     }
 
+    /**
+     * Hides the problem lines until they change: a new problem, or one going
+     * away, brings them back.
+     */
+    public function dismissProblems(FeedProblems $feedProblems): void
+    {
+        $problems = $feedProblems->lines(Channel::query()->enabled()->orderBy('title')->get());
+
+        session()->put('calm-tube.feed.problems_dismissed', $this->problemsSignature($problems));
+    }
+
+    /**
+     * @param  list<array{text: string, link: string|null, href: string|null}>  $problems
+     */
+    private function problemsSignature(array $problems): string
+    {
+        return sha1(implode("\n", array_column($problems, 'text')));
+    }
+
     public function refreshAll(): void
     {
+        app(ShortsCanary::class)->checkIfDue();
+
         $this->undoable = [];
         $this->refreshQueue = [];
         $this->showNew();
@@ -302,6 +327,7 @@ new #[Title('Feed')] class extends Component
     {
         $channels = Channel::query()->enabled()->orderBy('title')->get();
         $videos = $this->videos();
+        $problems = app(FeedProblems::class)->lines($channels);
         $thisWeek = $this->keptOutThisWeek();
 
         return [
@@ -320,7 +346,8 @@ new #[Title('Feed')] class extends Component
             'setAsideThisWeek' => $thisWeek['setAside'],
             'mutedThisWeek' => $thisWeek['muted'],
             'lastRefreshedAt' => $channels->max('last_refreshed_at'),
-            'missingApiKey' => config('calm-tube.api_key') === null,
+            'problems' => $problems,
+            'problemsDismissed' => $problems !== [] && session('calm-tube.feed.problems_dismissed') === $this->problemsSignature($problems),
             'stale' => $this->heldBackSince === null && $this->isStale($channels),
         ];
     }
@@ -548,9 +575,26 @@ new #[Title('Feed')] class extends Component
         </flux:callout>
     @endif
 
-    @if ($missingApiKey)
-        <flux:callout variant="warning" class="mt-4">
-            {{ __('No YouTube API key set, so durations are unavailable. Add YOUTUBE_API_KEY to your .env.') }}
+    {{-- One line per thing wrong right now, only while it is true. Never a
+         badge or a count anywhere else, and never in the way of the feed. --}}
+    @if ($problems !== [] && ! $problemsDismissed)
+        <flux:callout variant="warning" icon="exclamation-triangle" class="mt-4" data-feed-problems>
+            <flux:callout.text>
+                <ul class="space-y-1">
+                    @foreach ($problems as $problem)
+                        <li>
+                            {{ $problem['text'] }}
+                            @if ($problem['href'])
+                                <a href="{{ $problem['href'] }}" wire:navigate class="underline">{{ $problem['link'] }}</a>
+                            @endif
+                        </li>
+                    @endforeach
+                </ul>
+            </flux:callout.text>
+
+            <x-slot name="controls">
+                <flux:button wire:click="dismissProblems" icon="x-mark" variant="ghost" size="sm" :aria-label="__('Dismiss')" />
+            </x-slot>
         </flux:callout>
     @endif
 

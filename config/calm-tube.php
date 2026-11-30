@@ -92,6 +92,12 @@ return [
 
     'health' => [
         'stale_after_hours' => 24,
+
+        // The feed names an enabled channel whose last this-many refreshes
+        // all failed, or which has not refreshed successfully for this many
+        // days, until either stops being true.
+        'failed_refreshes' => 3,
+        'channel_stale_days' => 3,
     ],
 
     /*
@@ -111,6 +117,20 @@ return [
         'probe' => true,
         'probe_max_seconds' => 180,
         'fallback_max_seconds' => 60,
+
+        // The probe is undocumented, so it is checked against two videos
+        // whose answer is known, at most once a day, on a refresh: one Short
+        // and one long-form video. A wrong answer puts a line on the feed
+        // until a check passes again; a probe that cannot answer says nothing.
+        // Left null, each is taken from your own archive: the newest Short
+        // longer than fallback_max_seconds (which only the probe can have
+        // called a Short) and the newest video longer than probe_max_seconds.
+        'canary' => [
+            'enabled' => true,
+            'short_video_id' => null,
+            'long_video_id' => null,
+            'every_hours' => 24,
+        ],
     ],
 
     /*

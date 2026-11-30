@@ -368,8 +368,9 @@ it('loads each card without querying per video', function (): void {
     Livewire::test('pages::feed');
     $queries = count(DB::getQueryLog());
 
-    // A fixed handful (one of them the channel groups for the filter), never one per card.
-    expect($queries)->toBeLessThan(11);
+    // A fixed handful (one of them the channel groups for the filter, one the
+    // refresh failures behind the problem line), never one per card.
+    expect($queries)->toBeLessThan(12);
 });
 
 it('redirects a guest to the login page', function (): void {

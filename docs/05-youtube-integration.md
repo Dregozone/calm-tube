@@ -413,6 +413,25 @@ every probed video as not-a-Short — 136 real Shorts went undetected in a 390-v
 A redirect anywhere else says nothing about the video and must fall through to the duration
 rule instead.
 
+### The canary
+
+The probe is undocumented (see
+[07-open-questions.md](07-open-questions.md#the-shorts-probe-is-undocumented)), so
+`App\Services\YouTube\ShortsCanary` checks it against two videos whose answer is known: one
+Short and one long-form video. `calm-tube.shorts.canary.short_video_id` and `long_video_id`
+name them; left null (the default), each comes from the archive: the newest Short longer than
+`fallback_max_seconds`, which only the probe can have called a Short, and the newest video
+longer than `probe_max_seconds`.
+
+It runs at most once every `canary.every_hours` (24), on a refresh: "Refresh all" and the
+auto-refresh on the feed, and `calm:refresh` (so the scheduler covers it too, but nothing
+depends on the scheduler). A wrong answer is stored in the cache (`calm-tube.shorts-canary.failure`),
+logged to the `calm` channel, shown as a line on the feed and on Settings → Health, and
+cleared once a check answers both correctly. A probe that cannot answer, through a network
+error or a consent wall, is **unknown**: it neither raises nor clears the alarm, and the check
+is tried again on the next refresh. Like every external call it goes through `Http`; tests
+turn it off globally in `tests/Pest.php` and back on in its own tests.
+
 ### Algorithm
 
 ```php

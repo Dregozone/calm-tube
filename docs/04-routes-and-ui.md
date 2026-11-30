@@ -211,10 +211,29 @@ line reads "Refreshing 12 channels…". Implemented with `wire:loading.attr="dis
 | Partial failure | "2 new videos. 1 channel failed to refresh — see Channels." |
 | All failed | "Refresh failed. Check your connection." (error variant) |
 
-**Degraded banner** — a single dismissible line above the grid when relevant:
+**Something is wrong** — one warning callout above the grid, one line per problem, shown
+only while it is true (`App\Services\FeedProblems`):
 
-> ⓘ No YouTube API key set, so durations and Shorts filtering are unavailable. Add
-> `YOUTUBE_API_KEY` to `.env`.
+> ⚠ No YouTube API key set, so durations are unavailable. Add YOUTUBE_API_KEY to your .env.
+> ⚠ Practical Engineering is not refreshing. See your channels.
+> ⚠ Shorts detection may have stopped working: the Short abc was taken for an ordinary video.
+> ⚠ Today's YouTube API quota is used up, so new videos have no durations until it resets.
+> ⚠ The model did not answer, so last week from Weekly Talks was picked by length.
+
+- **A channel not refreshing:** an enabled channel whose last `health.failed_refreshes` (3)
+  refreshes since its last success all failed (`refresh_runs`), or which has not refreshed
+  successfully for `health.channel_stale_days` (3) days. Named, with a link to Channels.
+- **Shorts canary failing:** see
+  [05-youtube-integration.md](05-youtube-integration.md#the-canary).
+- **Quota:** YouTube refused a request for quota today (remembered in the cache for the rest of
+  YouTube's day), or the day's counted units reached `quota.daily_limit`.
+- **Weekly pick:** a weekly channel's last closed week was settled by length because the model
+  never answered within `weekly.grace_days`, until the next week is decided.
+
+It never blocks the feed, and there is no badge, count or dot in the navigation or the tab
+title: just the lines, where you already are. The ✕ dismisses them for the session until the
+set of problems changes. The counts behind it are a fixed handful of queries, whatever the
+number of channels.
 
 ---
 

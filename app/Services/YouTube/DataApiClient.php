@@ -83,6 +83,16 @@ class DataApiClient
         return (int) Cache::get($this->quotaKey(), 0);
     }
 
+    /**
+     * YouTube refused a request for quota today, or this app has counted the
+     * whole day's allowance spent.
+     */
+    public function isQuotaExhaustedToday(): bool
+    {
+        return Cache::get($this->quotaKey().'.exhausted') === true
+            || $this->unitsUsedToday() >= $this->dailyLimit();
+    }
+
     public function dailyLimit(): int
     {
         return (int) config('calm-tube.quota.daily_limit');
@@ -401,6 +411,9 @@ class DataApiClient
         $this->spend($endpoint);
 
         if ($response->forbidden() && $this->isQuotaFailure($response)) {
+            // Remembered for the rest of YouTube's day, so the feed can say so.
+            Cache::put($this->quotaKey().'.exhausted', true, now()->addDays(2));
+
             throw QuotaExceededException::make();
         }
 

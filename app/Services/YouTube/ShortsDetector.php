@@ -57,7 +57,12 @@ class ShortsDetector
         return $this->fromDuration($duration);
     }
 
-    private function probe(string $videoId): ?bool
+    /**
+     * Asks youtube.com/shorts/{id} directly. True is a Short, false an
+     * ordinary video, null no answer. Public for the canary, which checks
+     * the probe itself against videos whose answer is known.
+     */
+    public function probe(string $videoId): ?bool
     {
         try {
             $response = Http::withOptions(['allow_redirects' => false])
