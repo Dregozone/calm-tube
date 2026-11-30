@@ -64,8 +64,11 @@ changes, the app silently falls back to "≤ 60s is a Short" and Shorts between 
 seconds start appearing in the feed.
 
 **Detection:** the test suite pins both branches, so the behaviour change shows up as a
-failing test only if fixtures are re-captured. In practice the first signal will be Shorts
-appearing in the feed. If that happens, check the probe before anything else.
+failing test only if fixtures are re-captured. The Shorts canary
+([05-youtube-integration.md](05-youtube-integration.md#the-canary)) asks the probe about a
+known Short and a known long-form video once a day and puts a line on the feed when either
+answer is wrong, so that, rather than Shorts appearing in the feed, should be the first signal.
+If it fires, check the probe before anything else.
 
 **Fallbacks, in order of preference:** switch `HEAD` to `GET`; tighten
 `fallback_max_seconds`; add a per-video "this is a Short" manual override.

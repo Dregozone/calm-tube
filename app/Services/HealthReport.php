@@ -6,6 +6,7 @@ use App\Models\Channel;
 use App\Models\ChannelDigest;
 use App\Services\ReadingList\ReadingListSync;
 use App\Services\YouTube\DataApiClient;
+use App\Services\YouTube\ShortsCanary;
 use App\Support\HealthCheck;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
@@ -23,6 +24,7 @@ class HealthReport
     public function __construct(
         private readonly DataApiClient $api,
         private readonly ReadingListSync $readingList,
+        private readonly ShortsCanary $canary,
     ) {}
 
     /**
@@ -144,7 +146,22 @@ class HealthReport
 
     private function shortsCanary(): HealthCheck
     {
-        return new HealthCheck(__('Shorts detection'), null, __('No canary check yet.'));
+        if (! $this->canary->isEnabled()) {
+            return new HealthCheck(__('Shorts detection'), null, __('The canary check is turned off.'));
+        }
+
+        $checked = $this->canary->lastCheckedAt();
+        $failure = $this->canary->failure();
+
+        if ($failure !== null) {
+            return new HealthCheck(__('Shorts detection'), false, __('The probe got a known video wrong: :what.', ['what' => $failure]), $checked);
+        }
+
+        if (! $checked instanceof CarbonImmutable) {
+            return new HealthCheck(__('Shorts detection'), null, __('No canary check yet: it runs on the next refresh, once there is a known video to ask about.'));
+        }
+
+        return new HealthCheck(__('Shorts detection'), true, __('The probe answered both known videos correctly :ago.', ['ago' => $checked->diffForHumans()]), $checked);
     }
 
     private function ai(): HealthCheck

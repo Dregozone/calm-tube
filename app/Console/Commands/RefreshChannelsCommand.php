@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Enums\RefreshTrigger;
 use App\Jobs\RefreshChannel;
 use App\Models\Channel;
+use App\Services\YouTube\ShortsCanary;
 use App\Support\RefreshResult;
 use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\Collection;
@@ -24,13 +25,16 @@ class RefreshChannelsCommand extends Command
 
     protected $description = 'Fetch new uploads from the channels you follow';
 
-    public function handle(): int
+    public function handle(ShortsCanary $canary): int
     {
         $channels = $this->channels();
 
         if (! $channels instanceof Collection) {
             return self::FAILURE;
         }
+
+        // At most once a day, so the scheduler keeps it honest too.
+        $canary->checkIfDue();
 
         if ($channels->isEmpty()) {
             $this->info('No channels to refresh yet.');

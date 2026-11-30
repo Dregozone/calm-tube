@@ -23,6 +23,9 @@ pest()->extend(TestCase::class)
         Http::preventStrayRequests();
 
         config()->set('calm-tube.api_key', 'test-api-key');
+
+        // It probes YouTube on a refresh; its own tests turn it back on.
+        config()->set('calm-tube.shorts.canary.enabled', false);
     })
     ->in('Feature', 'Browser');
 
