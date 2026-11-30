@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\Storage;
 
 /**
@@ -37,6 +38,7 @@ use Illuminate\Support\Facades\Storage;
  * @property CarbonImmutable|null $watched_at
  * @property CarbonImmutable|null $hidden_at
  * @property CarbonImmutable|null $sampled_out_at
+ * @property CarbonImmutable|null $muted_at
  * @property string|null $pick_reason
  * @property CarbonImmutable|null $snoozed_at
  * @property CarbonImmutable|null $on_reading_list_at
@@ -68,6 +70,7 @@ use Illuminate\Support\Facades\Storage;
     'watched_at',
     'hidden_at',
     'sampled_out_at',
+    'muted_at',
     'pick_reason',
     'snoozed_at',
     'on_reading_list_at',
@@ -128,6 +131,30 @@ class Video extends Model
     }
 
     /**
+     * Your own notes, oldest first.
+     *
+     * @return HasMany<VideoNote, $this>
+     */
+    public function notes(): HasMany
+    {
+        return $this->hasMany(VideoNote::class)->oldest()->oldest('id');
+    }
+
+    /**
+     * Whether you have written anything on it. Lists load the answer with
+     * withExists('notes') so a grid of cards asks once; a single card asks
+     * for itself.
+     */
+    public function hasNotes(): bool
+    {
+        if (array_key_exists('notes_exists', $this->attributes)) {
+            return (bool) $this->attributes['notes_exists'];
+        }
+
+        return $this->notes()->exists();
+    }
+
+    /**
      * The single definition of what is fit to be shown anywhere.
      *
      * A null is_short means detection could not decide, and those are shown:
@@ -161,6 +188,8 @@ class Video extends Model
             // snoozed. Deliberately not part of viewable(): the channel page
             // must still show everything it holds.
             ->whereNull('sampled_out_at')
+            // A muted word in its archived title.
+            ->unmuted()
             ->unsnoozed()
             ->offReadingList()
             ->whereHas('channel', fn (Builder $channelQuery): Builder => $channelQuery
@@ -180,6 +209,31 @@ class Video extends Model
     public function isSetAside(): bool
     {
         return $this->sampled_out_at !== null;
+    }
+
+    /**
+     * Set aside for a muted word in its archived title: still archived and on
+     * its channel page, never in the feed and never counted by a sample
+     * limit.
+     *
+     * @param  Builder<$this>  $query
+     */
+    public function scopeMuted(Builder $query): void
+    {
+        $query->whereNotNull('muted_at');
+    }
+
+    /**
+     * @param  Builder<$this>  $query
+     */
+    public function scopeUnmuted(Builder $query): void
+    {
+        $query->whereNull('muted_at');
+    }
+
+    public function isMuted(): bool
+    {
+        return $this->muted_at !== null;
     }
 
     /**
@@ -413,6 +467,7 @@ class Video extends Model
             'watched_at' => 'datetime',
             'hidden_at' => 'datetime',
             'sampled_out_at' => 'datetime',
+            'muted_at' => 'datetime',
             'snoozed_at' => 'datetime',
             'on_reading_list_at' => 'datetime',
             'saved_for_later_at' => 'datetime',

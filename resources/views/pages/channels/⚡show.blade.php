@@ -19,7 +19,7 @@ new class extends Component
 
     public Channel $channel;
 
-    /** all | unwatched | set-aside | snoozed */
+    /** all | unwatched | set-aside | muted | snoozed */
     #[Url]
     public string $filter = 'all';
 
@@ -127,6 +127,16 @@ new class extends Component
         $this->resetPage();
     }
 
+    /**
+     * Closes the message under the heading once it has been read, as a
+     * reload used to.
+     */
+    public function dismissStatus(): void
+    {
+        $this->status = null;
+        $this->undoable = [];
+    }
+
     #[Computed]
     public function total(): int
     {
@@ -149,6 +159,12 @@ new class extends Component
     public function setAsideCount(): int
     {
         return $this->archive()->setAside()->count();
+    }
+
+    #[Computed]
+    public function mutedCount(): int
+    {
+        return $this->archive()->muted()->count();
     }
 
     public function youtubeUrl(): string
@@ -181,8 +197,10 @@ new class extends Component
     {
         return $this->archive()
             ->with('channel')
+            ->withExists('notes')
             ->when($this->filter === 'unwatched', fn (Builder $query) => $query->unwatched())
             ->when($this->filter === 'set-aside', fn (Builder $query) => $query->setAside())
+            ->when($this->filter === 'muted', fn (Builder $query) => $query->muted())
             ->when($this->filter === 'snoozed', fn (Builder $query) => $query->snoozed())
             ->orderByDesc('published_at')
             ->paginate((int) config('calm-tube.feed.per_page'));
@@ -269,6 +287,17 @@ new class extends Component
                     </flux:button>
                 @endif
             </div>
+
+            <x-slot name="controls">
+                <flux:button
+                    wire:click="dismissStatus"
+                    size="xs"
+                    variant="subtle"
+                    icon="x-mark"
+                    title="{{ __('Close') }}"
+                    aria-label="{{ __('Close') }}"
+                />
+            </x-slot>
         </flux:callout>
     @endif
 
@@ -305,6 +334,10 @@ new class extends Component
 
                     @if ($this->setAsideCount > 0)
                         <flux:radio value="set-aside">{{ __('Set aside') }}</flux:radio>
+                    @endif
+
+                    @if ($this->mutedCount > 0)
+                        <flux:radio value="muted">{{ __('Muted') }}</flux:radio>
                     @endif
 
                     @if ($this->snoozedCount > 0)

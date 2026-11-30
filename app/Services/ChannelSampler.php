@@ -27,7 +27,10 @@ use Illuminate\Support\Facades\Log;
  */
 class ChannelSampler
 {
-    public function __construct(private readonly WeeklyPicks $weekly) {}
+    public function __construct(
+        private readonly WeeklyPicks $weekly,
+        private readonly ChannelMuter $muter,
+    ) {}
 
     /**
      * Applies the channel's limit to the days the given videos fall on.
@@ -43,6 +46,10 @@ class ChannelSampler
         if ($videos->isEmpty()) {
             return;
         }
+
+        // Muted words first, so a muted video never takes a place under the
+        // limit.
+        $this->muter->applyTo($channel, $videos);
 
         if ($channel->isPickedWeekly()) {
             $this->weekly->applyTo($channel, $videos);
@@ -132,7 +139,7 @@ class ChannelSampler
      */
     private function applyToDay(Channel $channel, string $day): int
     {
-        $ofTheDay = fn () => $channel->videos()->viewable()->unsnoozed()->offReadingList()->whereDate('published_at', $day);
+        $ofTheDay = fn () => $channel->videos()->viewable()->unsnoozed()->unmuted()->offReadingList()->whereDate('published_at', $day);
 
         // Yours, not the rule's — and brought back if the rule had it.
         $this->mark($ofTheDay()->touched()->get(), null);
@@ -188,6 +195,7 @@ class ChannelSampler
         $days = $channel->videos()
             ->viewable()
             ->unsnoozed()
+            ->unmuted()
             ->offReadingList()
             ->selectRaw('date(published_at) as day')
             ->distinct()

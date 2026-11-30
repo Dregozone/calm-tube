@@ -177,6 +177,17 @@ new #[Title('Feed')] class extends Component
     }
 
     /**
+     * Closes the message under the heading once it has been read, as a
+     * reload used to. An app installed to a phone's home screen has no
+     * reload, so without this the message stays in the way.
+     */
+    public function dismissStatus(): void
+    {
+        $this->status = null;
+        $this->undoable = [];
+    }
+
+    /**
      * Refreshes a feed nobody has looked at for a while, once the page has
      * already rendered.
      *
@@ -317,6 +328,7 @@ new #[Title('Feed')] class extends Component
         $channels = Channel::query()->enabled()->orderBy('title')->get();
         $videos = $this->videos();
         $problems = app(FeedProblems::class)->lines($channels);
+        $thisWeek = $this->keptOutThisWeek();
 
         return [
             'videos' => $videos,
@@ -331,20 +343,36 @@ new #[Title('Feed')] class extends Component
             // there can still leave some waiting on Saved. Only asked once
             // there is nothing else to show.
             'hasSaved' => $this->filter === 'unwatched' && $videos->isEmpty() && Video::query()->inFeed()->unwatched()->savedForLater()->exists(),
-            // This week's selection rather than all time: it is the pool a
-            // weekly channel is still to be picked from, and it shows how much
-            // the limits are filtering now rather than ever.
-            'setAsideThisWeek' => Video::query()
-                ->setAside()
-                ->where('published_at', '>=', now()->startOfWeek(Carbon::MONDAY))
-                ->whereHas('channel', fn (Builder $channelQuery): Builder => $channelQuery
-                    ->enabled()
-                    ->whereNotNull('sample_limit'))
-                ->count(),
+            'setAsideThisWeek' => $thisWeek['setAside'],
+            'mutedThisWeek' => $thisWeek['muted'],
             'lastRefreshedAt' => $channels->max('last_refreshed_at'),
             'problems' => $problems,
             'problemsDismissed' => $problems !== [] && session('calm-tube.feed.problems_dismissed') === $this->problemsSignature($problems),
             'stale' => $this->heldBackSince === null && $this->isStale($channels),
+        ];
+    }
+
+    /**
+     * How many videos published this week (since Monday) your channel limits
+     * and muted words kept out of the feed, in one query. This week's rather
+     * than all time: it is the pool a weekly channel is still to be picked
+     * from, and it shows how much is being filtered now rather than ever.
+     *
+     * @return array{setAside: int, muted: int}
+     */
+    private function keptOutThisWeek(): array
+    {
+        $counts = Video::query()
+            ->where('published_at', '>=', now()->startOfWeek(Carbon::MONDAY))
+            ->whereHas('channel', fn (Builder $channelQuery): Builder => $channelQuery->enabled())
+            ->toBase()
+            ->selectRaw('sum(case when sampled_out_at is not null and exists (select 1 from channels where channels.id = videos.channel_id and channels.sample_limit is not null) then 1 else 0 end) as set_aside')
+            ->selectRaw('sum(case when muted_at is not null then 1 else 0 end) as muted')
+            ->first();
+
+        return [
+            'setAside' => (int) ($counts->set_aside ?? 0),
+            'muted' => (int) ($counts->muted ?? 0),
         ];
     }
 
@@ -361,6 +389,7 @@ new #[Title('Feed')] class extends Component
 
         return $this->feedQuery()
             ->with('channel')
+            ->withExists('notes')
             ->when(
                 $this->sort === 'oldest',
                 fn (Builder $query): Builder => $query->orderBy('published_at'),
@@ -401,6 +430,7 @@ new #[Title('Feed')] class extends Component
 
         $videos = Video::query()
             ->with('channel')
+            ->withExists('notes')
             ->whereKey($ids)
             ->get()
             ->sortBy(fn (Video $video): int|false => array_search($video->id, $ids, true))
@@ -515,6 +545,17 @@ new #[Title('Feed')] class extends Component
                     </flux:button>
                 @endif
             </div>
+
+            <x-slot name="controls">
+                <flux:button
+                    wire:click="dismissStatus"
+                    size="xs"
+                    variant="subtle"
+                    icon="x-mark"
+                    title="{{ __('Close') }}"
+                    aria-label="{{ __('Close') }}"
+                />
+            </x-slot>
         </flux:callout>
     @endif
 
@@ -722,6 +763,15 @@ new #[Title('Feed')] class extends Component
             <span class="block">
                 {{ __('Published this week (since Monday) and kept out of your feed by your channel limits.') }}
             </span>
+        </flux:text>
+    @endif
+
+    @if ($mutedThisWeek > 0)
+        <flux:text size="sm" class="mt-4 block" data-muted-line>
+            {{ trans_choice('Muted words set aside :count video published this week.|Muted words set aside :count videos published this week.', $mutedThisWeek) }}
+            <a href="{{ route('channels.index') }}" wire:navigate class="underline">
+                {{ __('See your channels.') }}
+            </a>
         </flux:text>
     @endif
 

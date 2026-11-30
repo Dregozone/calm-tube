@@ -77,6 +77,7 @@ class WeeklyPicks
         $waiting = $channel->videos()
             ->viewable()
             ->unsnoozed()
+            ->unmuted()
             ->offReadingList()
             ->untouched()
             ->setAside()
@@ -97,6 +98,7 @@ class WeeklyPicks
         $ofTheWeek = fn () => $channel->videos()
             ->viewable()
             ->unsnoozed()
+            ->unmuted()
             ->offReadingList()
             ->where('published_at', '>=', $start)
             ->where('published_at', '<', $start->addWeek());
@@ -322,6 +324,7 @@ class WeeklyPicks
         return array_values($channel->videos()
             ->viewable()
             ->unsnoozed()
+            ->unmuted()
             ->offReadingList()
             ->pluck('published_at')
             ->map(fn (mixed $publishedAt): string => $this->weekOf(CarbonImmutable::parse($publishedAt))->toDateString())
