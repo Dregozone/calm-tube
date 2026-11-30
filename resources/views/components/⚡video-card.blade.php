@@ -202,6 +202,13 @@ new class extends Component
                     · {{ __('stopped at') }} <span class="tabular-nums">{{ $video->resume_for_humans }}</span>
                 @endif
             </flux:text>
+
+            @if ($video->hasNotes())
+                <span class="ms-auto shrink-0 text-zinc-400 dark:text-zinc-500" title="{{ __('You have notes on this') }}" data-has-notes>
+                    <flux:icon.pencil-square variant="micro" />
+                    <span class="sr-only">{{ __('You have notes on this') }}</span>
+                </span>
+            @endif
         </div>
     </div>
 </article>

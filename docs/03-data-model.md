@@ -2,7 +2,7 @@
 
 SQLite locally, MySQL in production. It started as three tables; the app's own tables are
 now `channels`, `videos`, `refresh_runs`, `channel_digests`, `mixes`, `reading_list_items`,
-`reading_list_courses` and `archived_images`. Existing starter-kit tables (`users`, `sessions`,
+`reading_list_courses`, `video_notes` and `archived_images`. Existing starter-kit tables (`users`, `sessions`,
 `cache`, `jobs`, `passkeys`) are untouched.
 
 ```
@@ -210,6 +210,23 @@ A few names for sets of channels ("Learning", "Unwind"), so the feed can be narr
 A channel is in at most one group (`channels.channel_group_id`). Deleting a group sets its
 channels' `channel_group_id` to null; a group left with no channels is deleted when the channel
 editor saves. `ChannelGroup` has a factory.
+
+## `video_notes`
+
+Your own notes on a video: what you took from it, not what the uploader said. Kept apart from
+the archived metadata, which they never touch (rule 1). Several per video, oldest first
+(`Video::notes()`).
+
+| Column | Type | Null | Notes |
+| --- | --- | --- | --- |
+| `id` | integer PK | no | |
+| `video_id` | FK → videos | no | Cascades with its video |
+| `body` | text | no | Plain text, up to 5,000 characters |
+| `at_seconds` | unsigned int | yes | The moment the note is about, shown as a timestamp that plays from there |
+| `created_at`, `updated_at` | timestamp | yes | |
+
+`Video::hasNotes()` drives the marker on a card; lists load it with `withExists('notes')` so a
+grid asks once. `VideoNote` has a factory, with an `at($seconds)` state.
 
 ## `channel_digests`
 

@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\Storage;
 
 /**
@@ -125,6 +126,30 @@ class Video extends Model
     public function channel(): BelongsTo
     {
         return $this->belongsTo(Channel::class);
+    }
+
+    /**
+     * Your own notes, oldest first.
+     *
+     * @return HasMany<VideoNote, $this>
+     */
+    public function notes(): HasMany
+    {
+        return $this->hasMany(VideoNote::class)->oldest()->oldest('id');
+    }
+
+    /**
+     * Whether you have written anything on it. Lists load the answer with
+     * withExists('notes') so a grid of cards asks once; a single card asks
+     * for itself.
+     */
+    public function hasNotes(): bool
+    {
+        if (array_key_exists('notes_exists', $this->attributes)) {
+            return (bool) $this->attributes['notes_exists'];
+        }
+
+        return $this->notes()->exists();
     }
 
     /**

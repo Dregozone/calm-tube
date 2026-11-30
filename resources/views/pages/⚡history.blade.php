@@ -62,6 +62,7 @@ new #[Title('History')] class extends Component
         return Video::query()
             ->watched()
             ->with('channel')
+            ->withExists('notes')
             ->orderByDesc('watched_at')
             ->orderByDesc('id')
             ->paginate((int) config('calm-tube.feed.per_page'));
