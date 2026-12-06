@@ -80,9 +80,10 @@ Settled — don't relitigate without a reason. Full list in
 - **AI runs locally through Ollama** (`laravel/ai`, default `qwen3.5:4b`), no key, optional
   like every other dependency. Production has no Ollama, so there an `OPENROUTER_API_KEY`
   switches it to `google/gemini-2.5-flash-lite` — a deliberate exception to "nothing leaves the
-  machine", costing pennies a year; without the key, weeks settle by length. Its one job so far is the weekly pick: on a channel you have
-  switched to it, it may only *reduce* what that channel sends you. It never adds, reorders
-  or recommends. See [04-routes-and-ui.md](04-routes-and-ui.md#picking-a-channels-week).
+  machine", costing pennies a year; without the key, weeks settle by length. Its jobs so far are the weekly pick: on a channel you have
+  switched to it, it may only *reduce* what that channel sends you; and, on channels you opt
+  in, a two-sentence summary of a description, which annotates and never judges. It never
+  adds, reorders or recommends. See [04-routes-and-ui.md](04-routes-and-ui.md#picking-a-channels-week).
 
 ## Conventions
 

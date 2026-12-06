@@ -136,11 +136,19 @@ after living with a channel that the daily length limit could not tame. It is a 
 narrow exception to the "worth my time?" warning below: it only ever *removes* from a channel
 you opted in, one week at a time, and everything it passes over stays on the channel page.
 
+The second is **description summaries** (#65): on a channel you switch it on for (off by
+default, because in production every summary is a paid call), the watch page asks
+`App\Ai\Agents\DescriptionSummarizer` for at most two plain sentences on what the video
+covers, from its archived title and description, ignoring sponsors, links and socials. It runs
+once per video, after the page renders, and the answer goes in `videos.description_summary`;
+the archived description is never touched. It annotates only: no judgement of whether the
+video is worth watching, and nothing is ranked or reordered. Model down means no summary and
+the page as before. See [04-routes-and-ui.md](04-routes-and-ui.md#screen-2--watch-watchvideo).
+
 The remaining ideas are still parked:
 
 | Idea | Note |
 | --- | --- |
-| **Description summaries** | Condense a sponsor-laden description to two useful sentences. The most clearly additive idea here — small, local, no ranking involved |
 | **Topic tagging** | Tag videos from title + description so an archive of thousands stays searchable. Useful as the library grows; premature now |
 | **Transcript summaries** | Would need captions, which means the API's caption endpoints and its licensing terms. Check the ToS position carefully before going near it |
 | **"Is this worth my time?"** | A per-video relevance score. Tempting, and exactly the thing the app exists to escape — an algorithm deciding what gets attention. If ever built, it must rank nothing and reorder nothing; at most it annotates |

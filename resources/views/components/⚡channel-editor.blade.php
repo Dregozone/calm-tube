@@ -49,6 +49,9 @@ new class extends Component
     /** Words or phrases never wanted from this channel, one a line. */
     public string $mutedWords = '';
 
+    /** Ask the AI model for a short summary of each video's description. Off unless chosen. */
+    public bool $summarizeDescriptions = false;
+
     #[On('edit-channel')]
     public function edit(int $channelId): void
     {
@@ -64,6 +67,7 @@ new class extends Component
         $this->groupId = $channel->channel_group_id === null ? '' : (string) $channel->channel_group_id;
         $this->newGroupName = '';
         $this->mutedWords = implode("\n", $channel->mutedWords());
+        $this->summarizeDescriptions = $channel->summarizes_descriptions;
         $this->resetErrorBag();
         $this->editOpen = true;
     }
@@ -88,6 +92,7 @@ new class extends Component
             'groupId' => ['nullable', Rule::in(['new', ...ChannelGroup::query()->pluck('id')->map(fn (int $id): string => (string) $id)])],
             'newGroupName' => ['exclude_unless:groupId,new', 'required', 'string', 'max:64'],
             'mutedWords' => ['nullable', 'string', 'max:2000'],
+            'summarizeDescriptions' => ['boolean'],
         ]);
 
         $words = array_values(array_unique(array_filter(
@@ -112,6 +117,7 @@ new class extends Component
             'sample_note' => trim($this->sampleNote) === '' ? null : trim($this->sampleNote),
             'channel_group_id' => $groupId,
             'muted_words' => $words === [] ? null : $words,
+            'summarizes_descriptions' => $this->summarizeDescriptions,
         ])->save();
 
         // A group nobody is in any more is gone, so the feed's filter never
@@ -254,6 +260,12 @@ new class extends Component
                     :label="__('Muted words')"
                     :placeholder="__('reacts').PHP_EOL.__('podcast clip')"
                     :description="__('One word or phrase a line. A video with any of them in its title, in any case, stays on the channel page under Muted and out of your feed. Never one you have watched or started.')"
+                />
+
+                <flux:checkbox
+                    wire:model="summarizeDescriptions"
+                    :label="__('Summarize descriptions')"
+                    :description="__('Two plain sentences on what each video covers, above its description on the watch page, written once by the AI model when you first open it. Off unless you switch it on: in production each summary is a paid call.')"
                 />
 
                 @error('sampleLimit')

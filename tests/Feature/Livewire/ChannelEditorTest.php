@@ -101,3 +101,23 @@ describe('groups', function (): void {
             ->assertHasErrors('groupId');
     });
 });
+
+it('leaves description summaries off until you switch them on', function (): void {
+    $channel = calmChannel();
+
+    Livewire::test('channel-editor')
+        ->call('edit', $channel->id)
+        ->assertSet('summarizeDescriptions', false)
+        ->set('summarizeDescriptions', true)
+        ->call('save');
+
+    expect($channel->fresh()->summarizes_descriptions)->toBeTrue();
+
+    Livewire::test('channel-editor')
+        ->call('edit', $channel->id)
+        ->assertSet('summarizeDescriptions', true)
+        ->set('summarizeDescriptions', false)
+        ->call('save');
+
+    expect($channel->fresh()->summarizes_descriptions)->toBeFalse();
+});
