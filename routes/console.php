@@ -55,3 +55,14 @@ Schedule::command('calm:reading-list')
 Schedule::command('calm:prune-runs')
     ->weeklyOn(1, '05:00')
     ->withoutOverlapping();
+
+/*
+ * The emailed backup, read back and checked before it is sent. Sunday at a
+ * quiet hour, away from the other jobs and from the refresh on the hour.
+ * Skipped without a recipient, so an app with no backup configured still
+ * runs its schedule cleanly.
+ */
+Schedule::command('backup:email-db', ['--verify'])
+    ->weeklyOn(0, '03:20')
+    ->when(fn (): bool => filled(config('backup.mail.recipient')))
+    ->withoutOverlapping();

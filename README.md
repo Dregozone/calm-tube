@@ -111,13 +111,14 @@ unaffected, and the Videos page says what is missing.
 | `php artisan calm:sample` | Re-apply channel sample limits across their whole history |
 | `php artisan calm:prune-runs` | Trim refresh history older than 30 days |
 | `php artisan calm:reading-list` | Fetch the YouTube videos and courses on Personal Assistant's reading list |
-| `php artisan backup:email-db` | Dump and zip the database, and email the zip (see [Backups](#backups)) |
+| `php artisan backup:email-db` | Dump and zip the database, and email the zip; `--verify` reads it back first (see [Backups](#backups)) |
+| `php artisan calm:export {path?}` | Write channels and watch history to a JSON file (see [Exporting](#exporting)) |
 
 `calm:prune-runs` is the only thing in the app that deletes on a schedule, and it only touches
 operational history. Videos and channels are kept forever.
 
 Scheduled: refresh hourly, enrich at 04:00, archive at 04:30, prune Mondays at 05:00, reading
-list at 05:30.
+list at 05:30, and the verified backup Sundays at 03:20 (only when a recipient is set).
 
 ---
 
@@ -236,16 +237,18 @@ seeking there on its own, and the card shows a thin bar across the thumbnail.
 
 ## Backups
 
-Calm Tube is deployed on Forge, and its database (the archive, watched history and mixes) is
-backed up the same way as the other apps: a Forge **scheduled job**, daily, running
+The database (the archive, watched history and mixes) is backed up by the app's own
+scheduler, weekly on Sundays at 03:20, running
 
 ```bash
-php artisan backup:email-db
+php artisan backup:email-db --verify
 ```
 
 It dumps the database with [spatie/laravel-backup](https://spatie.be/docs/laravel-backup),
-zips it, and emails the zip through Resend. It is not in the app's own scheduler, so it is set
-up in Forge exactly like the other projects. On Forge, set:
+zips it, and emails the zip through Resend. On Forge that needs the scheduler running (Forge's
+"Laravel scheduler" cron, `php artisan schedule:run` every minute), not a separate scheduled
+job for the backup: one of each would send two. Without `BACKUP_RECIPIENT_EMAIL` the scheduled
+backup is skipped, so an app with no backup configured runs as before. On Forge, set:
 
 ```
 MAIL_MAILER=resend
@@ -262,6 +265,14 @@ BACKUP_RECIPIENT_EMAIL=
   base64 encoding. A bigger backup is not attached: the email still goes, says it was too big
   and where the zip is on the server, and its subject ends *"(too big to attach)"*. The
   limit is `BACKUP_ATTACHMENT_LIMIT_BYTES`.
+- **Verification failed** — with `--verify`, the new zip is read back before the email goes
+  (`App\Services\BackupVerifier`). A SQLite dump is restored into a throwaway SQLite file; a
+  MySQL dump is read back by counting the rows of its `INSERT` statements. The row counts of
+  `channels`, `videos` and `mixes` (`backup.mail.verify_tables`) are compared with the live
+  database. On a mismatch, or a zip that can't be read, the email still goes, says so at the
+  top, and its subject ends *"(verification failed)"*; the command exits non-zero and logs to
+  the `calm` channel. A refresh that lands between the dump and the check can cause a false
+  alarm, which is why it runs in the small hours.
 
 **What's in it.** Channels, videos (watched, skipped, hidden, resume points), mixes, digests,
 the reading list and your login. Left out, in `backup.mail.excluded_tables`: `archived_images`,
@@ -282,6 +293,18 @@ original.
 
 The zip stays in `storage/app/<APP_NAME>/` until the next deploy. Tests run the real backup
 against a throwaway SQLite file, so they need the `sqlite3` binary.
+
+### Exporting
+
+```bash
+php artisan calm:export                     # storage/app/exports/calm-tube-<date>.json
+php artisan calm:export ~/calm-tube.json
+```
+
+Not a backup, but something another tool can read: every channel (YouTube id, title, custom
+name, handle, enabled, followed, and its settings: group, speed, outro, sampling, muted words,
+snooze) and every watched video (YouTube id, archived title, channel, published, watched at,
+length). No images, so the file stays small.
 
 ---
 

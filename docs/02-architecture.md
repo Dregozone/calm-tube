@@ -272,7 +272,8 @@ channels, whether the last refresh used the RSS feed or fell back to the uploads
 (`ChannelRefresher` records both moments in the cache), the API key, quota used today, the
 Shorts canary (a placeholder until one exists), the AI provider and model, whether the last
 weekly pick came from the model or was settled by length, the reading list's last sync, and
-backups (not recorded anywhere yet, and it says so). It is read-only and shows nothing in the
+backups (not recorded anywhere yet, and it says so; the weekly `backup:email-db --verify`
+reports in its email instead, and logs a failed verification to `calm`). It is read-only and shows nothing in the
 navigation beyond the settings link.
 
 ## Logging
