@@ -226,6 +226,33 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Description Summaries
+    |--------------------------------------------------------------------------
+    |
+    | Two plain sentences on what a video covers, above its closed description
+    | on the watch page. Only on channels you switch it on for in the channel's
+    | settings, since in production each one is a paid call, and only once per
+    | video. Asked for after the page has rendered, so a slow or absent model
+    | never holds the page up.
+    |
+    */
+
+    'summaries' => [
+        // Shorter than this says too little to condense.
+        'min_chars' => 200,
+
+        // How much of the description the model is shown.
+        'description_chars' => 4000,
+
+        // The longest summary kept, in characters.
+        'max_chars' => 400,
+
+        // A web request gets 30 seconds from PHP.
+        'timeout' => 25,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Weekly Picks
     |--------------------------------------------------------------------------
     |

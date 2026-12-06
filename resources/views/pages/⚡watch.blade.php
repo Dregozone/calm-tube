@@ -3,6 +3,7 @@
 use App\Exceptions\ReadingListException;
 use App\Models\ReadingListItem;
 use App\Models\Video;
+use App\Services\DescriptionSummaries;
 use App\Services\ReadingList\ReadingListSync;
 use App\Support\DescriptionRenderer;
 use Illuminate\Support\HtmlString;
@@ -127,6 +128,23 @@ new class extends Component
         $this->video->isWatched()
             ? $this->markUnwatched()
             : $this->markWatched();
+    }
+
+    /**
+     * Whether to ask the model for a summary once the page has rendered.
+     */
+    public function wantsSummary(): bool
+    {
+        return app(DescriptionSummaries::class)->wants($this->video);
+    }
+
+    /**
+     * Called by wire:init, after the page is on screen, so a slow or absent
+     * model never holds the page up. Failing leaves the page as it was.
+     */
+    public function summarize(DescriptionSummaries $summaries): void
+    {
+        $summaries->summarize($this->video);
     }
 
     /**
@@ -367,7 +385,7 @@ new class extends Component
     }
 }; ?>
 
-<section class="w-full px-4 pb-12 pt-3 lg:px-6">
+<section class="w-full px-4 pb-12 pt-3 lg:px-6" @if ($this->wantsSummary()) wire:init="summarize" @endif>
     {{-- As large as the viewport allows while staying whole: the width is
          capped by the height left over, so the player never runs off screen.
          The way back sits in the gutter beside it, where the pointer goes
@@ -623,6 +641,16 @@ new class extends Component
                         </li>
                     @endforeach
                 </ol>
+            </div>
+        @endif
+
+        {{-- Two sentences on what the video covers, from the archived
+             description, for channels switched on for it. It describes; it
+             never says whether the video is worth watching. --}}
+        @if ($this->video->description_summary)
+            <div class="mt-6 border-t border-zinc-200 pt-6 dark:border-zinc-700">
+                <flux:heading size="sm">{{ __('Summary') }}</flux:heading>
+                <flux:text class="mt-1">{{ $this->video->description_summary }}</flux:text>
             </div>
         @endif
 

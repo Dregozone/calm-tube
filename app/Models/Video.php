@@ -27,6 +27,8 @@ use Illuminate\Support\Facades\Storage;
  * @property string $youtube_video_id
  * @property string $title
  * @property string|null $description
+ * @property string|null $description_summary
+ * @property CarbonImmutable|null $summarized_at
  * @property string|null $thumbnail_url
  * @property string|null $thumbnail_path
  * @property CarbonImmutable $published_at
@@ -468,6 +470,7 @@ class Video extends Model
             'hidden_at' => 'datetime',
             'sampled_out_at' => 'datetime',
             'muted_at' => 'datetime',
+            'summarized_at' => 'datetime',
             'snoozed_at' => 'datetime',
             'on_reading_list_at' => 'datetime',
             'saved_for_later_at' => 'datetime',

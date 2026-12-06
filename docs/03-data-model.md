@@ -31,6 +31,7 @@ channels ──< videos
 | `outro_seconds` | smallint | yes | `null` | Length of the plug that ends every upload; the video counts as finished that many seconds early. Null plays to the end |
 | `sample_limit` | integer | yes | `null` | Uploads a day that reach the feed; null is all of them |
 | `muted_words` | text (JSON list) | yes | `null` | Words or phrases never wanted from this channel; matched case-insensitively against archived titles |
+| `summarizes_descriptions` | boolean | no | `false` | The watch page asks the AI model for a two-sentence summary of each video's description. Factory state `summarizingDescriptions()` |
 | `feed_etag` | string | yes | null | For conditional RSS requests |
 | `feed_last_modified` | string | yes | null | For conditional RSS requests |
 | `last_refreshed_at` | timestamp | yes | null | Last **successful** refresh |
@@ -55,6 +56,8 @@ directly.
 | `youtube_video_id` | string(16) | no | — | The 11-char ID. **Unique.** Also the route key |
 | `title` | string | no | — | **Archived at first ingest. Never updated.** |
 | `description` | text | yes | null | Archived at first ingest. Never updated |
+| `description_summary` | text | yes | null | The AI model's two-sentence summary of the description, on opted-in channels. Written once; the description itself is untouched |
+| `summarized_at` | timestamp | yes | null | When the model answered, even with nothing usable. Set means never ask again |
 | `published_at` | timestamp | no | — | From the feed's `<published>` |
 | `duration_seconds` | integer | yes | null | Null = unknown (no API key, quota, or live) |
 | `resume_seconds` | integer | yes | null | How far in you got; null means not started, or finished |

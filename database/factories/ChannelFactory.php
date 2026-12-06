@@ -59,6 +59,14 @@ class ChannelFactory extends Factory
     }
 
     /**
+     * Switched on for short AI summaries of its descriptions.
+     */
+    public function summarizingDescriptions(): static
+    {
+        return $this->state(fn (): array => ['summarizes_descriptions' => true]);
+    }
+
+    /**
      * Uploads held until the week closes, then the best few picked.
      */
     public function pickedWeekly(int $limit = 2, ?string $note = 'Long-form business teaching.'): static

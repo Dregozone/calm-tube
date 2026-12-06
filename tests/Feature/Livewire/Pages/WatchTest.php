@@ -1,7 +1,9 @@
 <?php
 
+use App\Ai\Agents\DescriptionSummarizer;
 use App\Models\Channel;
 use App\Models\Video;
+use Laravel\Ai\Exceptions\ProviderConnectionException;
 use Livewire\Livewire;
 
 beforeEach(function (): void {
@@ -722,5 +724,63 @@ describe('the description', function (): void {
         $this->get(route('videos.watch', $video))
             ->assertSee('Show description')
             ->assertSee('x-cloak', escape: false);
+    });
+});
+
+describe('description summaries', function (): void {
+    beforeEach(function (): void {
+        $this->description = str_repeat('Thrust lines, abutments and the Roman bridges still carrying traffic. ', 4)
+            ."\nSponsored by SomeVPN: https://example.com/vpn";
+    });
+
+    it('asks for a summary after the page renders, on a channel switched on for it', function (): void {
+        DescriptionSummarizer::fake([['summary' => 'How arches carry load, and why Roman bridges still stand.']]);
+        $video = Video::factory()->for(calmChannel(['summarizes_descriptions' => true]))->create([
+            'description' => $this->description,
+        ]);
+
+        Livewire::test('pages::watch', ['video' => $video])
+            ->assertSeeHtml('wire:init="summarize"')
+            ->assertDontSee('How arches carry load')
+            ->call('summarize')
+            ->assertSee('Summary')
+            ->assertSee('How arches carry load, and why Roman bridges still stand.');
+
+        expect($video->fresh()->description)->toBe($this->description);
+    });
+
+    it('shows a stored summary without asking again', function (): void {
+        DescriptionSummarizer::fake()->preventStrayPrompts();
+        $video = Video::factory()->for(calmChannel(['summarizes_descriptions' => true]))->create([
+            'description' => $this->description,
+            'description_summary' => 'About arches.',
+            'summarized_at' => now(),
+        ]);
+
+        Livewire::test('pages::watch', ['video' => $video])
+            ->assertDontSeeHtml('wire:init="summarize"')
+            ->assertSee('About arches.');
+    });
+
+    it('leaves the page working, with no summary, when the model is down', function (): void {
+        DescriptionSummarizer::fake(fn () => throw ProviderConnectionException::forProvider('ollama'));
+        $video = Video::factory()->for(calmChannel(['summarizes_descriptions' => true]))->create([
+            'title' => 'How arch bridges actually work',
+            'description' => $this->description,
+        ]);
+
+        Livewire::test('pages::watch', ['video' => $video])
+            ->call('summarize')
+            ->assertOk()
+            ->assertSee('How arch bridges actually work')
+            ->assertSee('Show description')
+            ->assertDontSee('Summary');
+    });
+
+    it('never asks on a channel that is not switched on for it', function (): void {
+        $video = Video::factory()->for(calmChannel())->create(['description' => $this->description]);
+
+        Livewire::test('pages::watch', ['video' => $video])
+            ->assertDontSeeHtml('wire:init="summarize"');
     });
 });
