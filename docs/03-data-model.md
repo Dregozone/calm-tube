@@ -67,9 +67,11 @@ directly.
 | `is_short` | boolean | yes | null | Null = not yet determined. Once set, never re-checked |
 | `live_status` | string(16) | no | `'none'` | `none` / `live` / `upcoming` |
 | `scheduled_start_at` | timestamp | yes | null | Premieres and scheduled streams |
+| `streamed_at` | timestamp | yes | null | When a finished stream (or premiere) went live; the card shows "Was live". Factory state `streamed()` |
 | `watched_at` | timestamp | yes | null | Null = unwatched. Stores *when*, not just whether |
 | `hidden_at` | timestamp | yes | null | Null = visible |
 | `unavailable_at` | timestamp | yes | null | Deleted / private / region-blocked |
+| `not_embeddable_at` | timestamp | yes | null | On YouTube but its player won't show it here: embedding off, age restricted, or blocked in `calm-tube.availability.region`. Still in the feed; the card shows "Can't play here". Set and cleared by `calm:enrich` and the watch page's player. Factory state `notEmbeddable()` |
 | `enriched_at` | timestamp | yes | null | Null = `videos.list` data still missing |
 | `created_at` / `updated_at` | timestamps | yes | — | `created_at` is "when Calm Tube first saw it" |
 

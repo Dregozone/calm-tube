@@ -292,6 +292,24 @@ describe('videos that will not play', function (): void {
         expect($video->fresh()->unavailable_at->timestamp)->toBe(now()->timestamp);
     });
 
+    it('records that the player refused to show the video here', function (): void {
+        $video = watchable(['not_embeddable_at' => null]);
+
+        Livewire::test('pages::watch', ['video' => $video])->call('markNotEmbeddable');
+
+        expect($video->fresh()->not_embeddable_at)->not->toBeNull();
+    });
+
+    it('clears "can\'t play here" once the video plays', function (): void {
+        $video = watchable(['not_embeddable_at' => now()->subDay()]);
+
+        Livewire::test('pages::watch', ['video' => $video])
+            ->assertSeeHtml('data-not-embeddable="1"')
+            ->call('markEmbeddable');
+
+        expect($video->fresh()->not_embeddable_at)->toBeNull();
+    });
+
     it('notes when a video is scheduled rather than published', function (): void {
         $video = Video::factory()->for(calmChannel())->upcoming()->create([
             'scheduled_start_at' => '2026-03-20 19:30:00',

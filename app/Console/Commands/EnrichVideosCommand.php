@@ -13,8 +13,9 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Str;
 
 /**
- * Retries anything the API could not tell us about last time, and re-checks
- * streams that were still running.
+ * Retries anything the API could not tell us about last time, re-checks
+ * streams that were still running, and looks again at recent unwatched videos
+ * in case they have gone or can no longer be played here.
  *
  * This is what makes a missing key or an exhausted quota self-healing: the
  * videos are already stored, and their durations fill in later without you
@@ -24,7 +25,7 @@ class EnrichVideosCommand extends Command
 {
     protected $signature = 'calm:enrich';
 
-    protected $description = 'Fill in durations and live status for videos still missing them';
+    protected $description = 'Fill in durations and live status, and recheck recent unwatched videos are still playable';
 
     public function handle(DataApiClient $api, VideoEnricher $enricher): int
     {
@@ -36,47 +37,72 @@ class EnrichVideosCommand extends Command
             return self::SUCCESS;
         }
 
-        $videos = $this->pending();
+        $pending = $this->pending();
+        $recheck = $this->dueForRecheck();
 
-        if ($videos->isEmpty()) {
+        if ($pending->isEmpty() && $recheck->isEmpty()) {
             $this->info('Everything is already up to date.');
 
             return self::SUCCESS;
         }
 
-        $headroom = (int) config('calm-tube.quota.enrich_headroom');
         $checked = 0;
 
-        foreach ($videos->chunk(50) as $batch) {
-            // One unit a batch. What is left over waits for tomorrow's quota
-            // rather than taking the units a refresh would need.
-            if (! $api->canSpend(1, $headroom)) {
-                $this->warn(sprintf(
-                    'Stopped with %d of %d quota units used today, leaving %d for refreshes. The rest waits for tomorrow.',
-                    $api->unitsUsedToday(),
-                    $api->dailyLimit(),
-                    $headroom,
-                ));
+        // Missing details first, so a tight quota spends itself on those.
+        foreach ([[$pending, true], [$recheck, false]] as [$videos, $detectShorts]) {
+            foreach ($videos->chunk(50) as $batch) {
+                $outcome = $this->lookUp($api, $enricher, $batch, $detectShorts);
 
-                break;
+                if ($outcome === null) {
+                    break 2;
+                }
+
+                $checked += $outcome;
             }
-
-            try {
-                $enricher->enrich($batch);
-            } catch (YouTubeException $exception) {
-                $this->error($exception->getMessage());
-
-                return self::SUCCESS;
-            }
-
-            $enricher->detectShorts($batch);
-            $checked += $batch->count();
         }
 
         $count = $checked;
         $this->info(sprintf('Checked %d %s.', $count, Str::plural('video', $count)));
 
         return self::SUCCESS;
+    }
+
+    /**
+     * One batch, at one quota unit. Null means stop: what is left over waits
+     * for tomorrow's quota rather than taking the units a refresh would need.
+     *
+     * @param  Collection<int, Video>  $batch
+     */
+    private function lookUp(DataApiClient $api, VideoEnricher $enricher, Collection $batch, bool $detectShorts): ?int
+    {
+        $headroom = (int) config('calm-tube.quota.enrich_headroom');
+
+        if (! $api->canSpend(1, $headroom)) {
+            $this->warn(sprintf(
+                'Stopped with %d of %d quota units used today, leaving %d for refreshes. The rest waits for tomorrow.',
+                $api->unitsUsedToday(),
+                $api->dailyLimit(),
+                $headroom,
+            ));
+
+            return null;
+        }
+
+        try {
+            $enricher->enrich($batch);
+        } catch (YouTubeException $exception) {
+            $this->error($exception->getMessage());
+
+            return null;
+        }
+
+        // A recheck is of videos already decided, and probing them again
+        // every night would gain nothing.
+        if ($detectShorts) {
+            $enricher->detectShorts($batch);
+        }
+
+        return $batch->count();
     }
 
     /**
@@ -121,6 +147,28 @@ class EnrichVideosCommand extends Command
             ->where(fn (Builder $query): Builder => $query
                 ->whereNull('enriched_at')
                 ->orWhereIn('live_status', [LiveStatus::Live, LiveStatus::Upcoming]))
+            ->get();
+    }
+
+    /**
+     * Unwatched videos that may since have been deleted, made private, or
+     * stopped being playable here, each looked at once a day at most.
+     *
+     * Only recent ones: a video you have left alone for months is not worth
+     * a nightly lookup, and the watch page notices for itself if you open it.
+     *
+     * @return Collection<int, Video>
+     */
+    private function dueForRecheck()
+    {
+        return Video::query()
+            ->whereNull('unavailable_at')
+            ->whereNull('watched_at')
+            ->whereNull('hidden_at')
+            ->whereNotNull('enriched_at')
+            ->where('live_status', LiveStatus::None)
+            ->where('published_at', '>=', now()->subDays((int) config('calm-tube.availability.recheck_days')))
+            ->where('enriched_at', '<=', now()->subHours((int) config('calm-tube.availability.recheck_after_hours')))
             ->get();
     }
 }

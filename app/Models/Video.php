@@ -35,6 +35,7 @@ use Illuminate\Support\Facades\Storage;
  * @property bool|null $is_short
  * @property LiveStatus $live_status
  * @property CarbonImmutable|null $scheduled_start_at
+ * @property CarbonImmutable|null $streamed_at
  * @property CarbonImmutable|null $watched_at
  * @property CarbonImmutable|null $hidden_at
  * @property CarbonImmutable|null $sampled_out_at
@@ -44,6 +45,7 @@ use Illuminate\Support\Facades\Storage;
  * @property CarbonImmutable|null $on_reading_list_at
  * @property CarbonImmutable|null $saved_for_later_at
  * @property CarbonImmutable|null $unavailable_at
+ * @property CarbonImmutable|null $not_embeddable_at
  * @property CarbonImmutable|null $enriched_at
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
@@ -67,6 +69,7 @@ use Illuminate\Support\Facades\Storage;
     'is_short',
     'live_status',
     'scheduled_start_at',
+    'streamed_at',
     'watched_at',
     'hidden_at',
     'sampled_out_at',
@@ -76,6 +79,7 @@ use Illuminate\Support\Facades\Storage;
     'on_reading_list_at',
     'saved_for_later_at',
     'unavailable_at',
+    'not_embeddable_at',
     'enriched_at',
 ])]
 class Video extends Model
@@ -352,6 +356,22 @@ class Video extends Model
     }
 
     /**
+     * Still on YouTube, but its player refuses to show it anywhere else.
+     */
+    public function isNotEmbeddable(): bool
+    {
+        return $this->not_embeddable_at !== null;
+    }
+
+    /**
+     * Began as a live stream, rather than as an ordinary upload.
+     */
+    public function wasStreamed(): bool
+    {
+        return $this->streamed_at !== null;
+    }
+
+    /**
      * Derived rather than stored, because it is purely a presentation concern.
      *
      * @return Attribute<string|null, never>
@@ -464,6 +484,7 @@ class Video extends Model
         return [
             'published_at' => 'datetime',
             'scheduled_start_at' => 'datetime',
+            'streamed_at' => 'datetime',
             'watched_at' => 'datetime',
             'hidden_at' => 'datetime',
             'sampled_out_at' => 'datetime',
@@ -472,6 +493,7 @@ class Video extends Model
             'on_reading_list_at' => 'datetime',
             'saved_for_later_at' => 'datetime',
             'unavailable_at' => 'datetime',
+            'not_embeddable_at' => 'datetime',
             'enriched_at' => 'datetime',
             'duration_seconds' => 'integer',
             'is_short' => 'boolean',

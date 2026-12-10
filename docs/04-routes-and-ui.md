@@ -126,6 +126,10 @@ The home of the app. One reverse-chronological grid across all enabled channels.
 **Card anatomy** — thumbnail (archived, `/thumbnails/{id}`), duration badge bottom-right,
 archived title (2 lines, then truncate), channel avatar + display name, relative date.
 Watched cards are dimmed to ~55% opacity with a "watched" marker; hover reveals the actions.
+
+Two facts about a video can sit across the top left of its thumbnail, clear of the hover
+actions top right: **Can't play here** (amber, `not_embeddable_at` set — YouTube will only play
+it on youtube.com) and **Was live** (`streamed_at` set — it began as a stream, hover for when).
 A video you have written a note on carries a small, quiet pencil at the end of its meta line;
 no count, nothing else.
 

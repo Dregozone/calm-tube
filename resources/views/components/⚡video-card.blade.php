@@ -65,6 +65,32 @@ new class extends Component
                     class="aspect-video w-full object-cover {{ $video->isWatched() ? 'opacity-50' : '' }}"
                 />
 
+                {{-- Facts about the video, not prompts: top left, clear of the
+                     actions that appear top right on hover. --}}
+                @if ($video->isNotEmbeddable() || $video->wasStreamed())
+                    <div class="absolute left-0 top-2 flex flex-col items-start gap-1">
+                        @if ($video->isNotEmbeddable())
+                            <span
+                                class="rounded-r bg-amber-400 px-2 py-0.5 text-xs font-semibold text-amber-950"
+                                title="{{ __('YouTube will not play this one here, only on youtube.com.') }}"
+                                data-not-embeddable
+                            >
+                                {{ __("Can't play here") }}
+                            </span>
+                        @endif
+
+                        @if ($video->wasStreamed())
+                            <span
+                                class="rounded-r bg-black/80 px-2 py-0.5 text-xs font-semibold text-white"
+                                title="{{ __('Streamed live :date', ['date' => $video->streamed_at->format('D j M, H:i')]) }}"
+                                data-was-live
+                            >
+                                {{ __('Was live') }}
+                            </span>
+                        @endif
+                    </div>
+                @endif
+
                 {{-- How long it will take you, not how long it is: the channel's
                      speed and outro skip are applied, and what you have already
                      watched is taken off. The watch page has the real duration. --}}

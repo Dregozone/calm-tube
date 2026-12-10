@@ -82,6 +82,26 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Availability
+    |--------------------------------------------------------------------------
+    |
+    | A video can disappear, or stop being playable here, after it arrives.
+    | calm:enrich looks again at unwatched videos from the last recheck_days,
+    | each at most once every recheck_after_hours, at one quota unit per 50:
+    | gone ones leave the feed, and "Can't play here" is set or cleared.
+    | region is the two-letter country you watch from, used to spot a video
+    | blocked there; left null, region blocks are not looked for.
+    |
+    */
+
+    'availability' => [
+        'region' => null,
+        'recheck_days' => 90,
+        'recheck_after_hours' => 20,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Health
     |--------------------------------------------------------------------------
     |
