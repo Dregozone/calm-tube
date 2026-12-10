@@ -37,6 +37,7 @@ use Illuminate\Support\Facades\Storage;
  * @property SamplePeriod $sample_period
  * @property string|null $sample_note
  * @property list<string>|null $muted_words
+ * @property bool $summarizes_descriptions
  * @property CarbonImmutable|null $snoozed_from
  * @property CarbonImmutable|null $snoozed_until
  * @property string|null $feed_etag
@@ -66,6 +67,7 @@ use Illuminate\Support\Facades\Storage;
     'sample_period',
     'sample_note',
     'muted_words',
+    'summarizes_descriptions',
     'snoozed_from',
     'snoozed_until',
     'feed_etag',
@@ -310,6 +312,7 @@ class Channel extends Model
         return [
             'is_enabled' => 'boolean',
             'is_followed' => 'boolean',
+            'summarizes_descriptions' => 'boolean',
             'playback_rate' => 'float',
             'outro_seconds' => 'integer',
             'sample_limit' => 'integer',

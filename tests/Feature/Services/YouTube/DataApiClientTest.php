@@ -128,6 +128,41 @@ describe('videos', function (): void {
         expect($videos['calmlive001']->durationSeconds)->toBeNull();
     });
 
+    it('returns when a finished stream went live, and nothing for anything else', function (): void {
+        fakeVideosList('videos.list-live.json');
+
+        $videos = $this->client->videos(['calmdone001', 'calmlive001', 'calmplain01']);
+
+        expect($videos['calmdone001']->streamedAt->toIso8601String())->toBe('2026-03-10T19:02:11+00:00')
+            ->and($videos['calmlive001']->streamedAt)->toBeNull()
+            ->and($videos['calmplain01']->streamedAt)->toBeNull();
+    });
+
+    it('works out whether the video can be played outside YouTube', function (string $videoId, bool $expected): void {
+        config()->set('calm-tube.availability.region', 'gb');
+        fakeVideosList('videos.list-playability.json');
+
+        $videos = $this->client->videos([$videoId]);
+
+        expect($videos[$videoId]->isEmbeddable)->toBe($expected);
+    })->with([
+        'embedding turned off by the owner' => ['calmnoembed', false],
+        'age restricted' => ['calmagerest', false],
+        'blocked in your region' => ['calmblocked', false],
+        'only allowed in other regions' => ['calmallowed', false],
+        'nothing in the way' => ['calmplain01', true],
+    ]);
+
+    it('ignores region restrictions when no region is configured', function (): void {
+        config()->set('calm-tube.availability.region');
+        fakeVideosList('videos.list-playability.json');
+
+        $videos = $this->client->videos(['calmblocked', 'calmallowed']);
+
+        expect($videos['calmblocked']->isEmbeddable)->toBeTrue()
+            ->and($videos['calmallowed']->isEmbeddable)->toBeTrue();
+    });
+
     it('returns the duration of a stream that has finished', function (): void {
         fakeVideosList('videos.list-live.json');
 

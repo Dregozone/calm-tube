@@ -34,6 +34,28 @@ it('shows the archived title, channel and duration', function (): void {
         ->assertSee('12:04');
 });
 
+describe('markers on the picture', function (): void {
+    it('marks a video that cannot be played here', function (): void {
+        $video = Video::factory()->for(calmChannel())->notEmbeddable()->create();
+
+        Livewire::test('video-card', ['video' => $video])->assertSee("Can't play here");
+    });
+
+    it('marks a video that began as a live stream', function (): void {
+        $video = Video::factory()->for(calmChannel())->streamed()->create();
+
+        Livewire::test('video-card', ['video' => $video])->assertSee('Was live');
+    });
+
+    it('shows neither on an ordinary video', function (): void {
+        $video = Video::factory()->for(calmChannel())->create();
+
+        Livewire::test('video-card', ['video' => $video])
+            ->assertDontSee("Can't play here")
+            ->assertDontSee('Was live');
+    });
+});
+
 describe('time to watch', function (): void {
     it('shows the time at the channel speed rather than the length', function (): void {
         $video = Video::factory()->for(calmChannel(['playback_rate' => 2.0]))->create(['duration_seconds' => 600]);

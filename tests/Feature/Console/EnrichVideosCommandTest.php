@@ -145,3 +145,102 @@ it('stops short of the quota, leaving headroom for refreshes', function (): void
     // The 100 looked up are settled one way or another; 20 wait for tomorrow.
     expect(Video::query()->whereNull('enriched_at')->whereNull('unavailable_at')->count())->toBe(20);
 });
+
+it('marks a finished stream as having been live', function (): void {
+    fakeVideosList('videos.list-live.json');
+    $video = Video::factory()->for(calmChannel())->live()->create([
+        'youtube_video_id' => 'calmdone001',
+    ]);
+
+    $this->artisan('calm:enrich')->assertSuccessful();
+
+    expect($video->fresh()->streamed_at->toIso8601String())->toBe('2026-03-10T19:02:11+00:00');
+});
+
+it('marks a video that cannot be played here, and keeps it in the feed', function (): void {
+    fakeVideosList('videos.list-playability.json');
+    $video = Video::factory()->for(calmChannel())->unenriched()->create([
+        'youtube_video_id' => 'calmnoembed',
+    ]);
+
+    $this->artisan('calm:enrich')->assertSuccessful();
+
+    expect($video->fresh()->not_embeddable_at)->not->toBeNull()
+        ->and(Video::inFeed()->pluck('id')->all())->toContain($video->id);
+});
+
+describe('rechecking unwatched videos', function (): void {
+    it('hides a video that has gone since it arrived', function (): void {
+        fakeVideosList('videos.list-empty.json');
+        $video = Video::factory()->for(calmChannel())->create([
+            'published_at' => now()->subDays(2),
+            'enriched_at' => now()->subDay(),
+        ]);
+
+        $this->artisan('calm:enrich')->assertSuccessful();
+
+        expect($video->fresh()->unavailable_at)->not->toBeNull()
+            ->and(Video::inFeed()->count())->toBe(0);
+    });
+
+    it('clears "can\'t play here" once YouTube allows it again', function (): void {
+        fakeVideosList('videos.list-playability.json');
+        $video = Video::factory()->for(calmChannel())->notEmbeddable()->create([
+            'youtube_video_id' => 'calmplain01',
+            'published_at' => now()->subDays(2),
+            'enriched_at' => now()->subDay(),
+        ]);
+
+        $this->artisan('calm:enrich')->assertSuccessful();
+
+        expect($video->fresh()->not_embeddable_at)->toBeNull();
+    });
+
+    it('keeps the date a video first stopped being playable here', function (): void {
+        fakeVideosList('videos.list-playability.json');
+        $since = now()->subDays(3)->startOfSecond();
+        $video = Video::factory()->for(calmChannel())->create([
+            'youtube_video_id' => 'calmnoembed',
+            'not_embeddable_at' => $since,
+            'published_at' => now()->subDays(4),
+            'enriched_at' => now()->subDay(),
+        ]);
+
+        $this->artisan('calm:enrich')->assertSuccessful();
+
+        expect($video->fresh()->not_embeddable_at->timestamp)->toBe($since->timestamp);
+    });
+
+    it('leaves alone what is watched, hidden, old or checked today', function (array $attributes): void {
+        Video::factory()->for(calmChannel())->create([
+            'published_at' => now()->subDays(2),
+            'enriched_at' => now()->subDay(),
+            ...$attributes,
+        ]);
+
+        $this->artisan('calm:enrich')->assertSuccessful();
+
+        Http::assertNothingSent();
+    })->with(fn (): array => [
+        'watched' => [['watched_at' => now()]],
+        'hidden' => [['hidden_at' => now()]],
+        'published too long ago' => [['published_at' => now()->subDays(91)]],
+        'checked within the day' => [['enriched_at' => now()->subHours(2)]],
+        'already gone' => [['unavailable_at' => now()->subDay()]],
+    ]);
+
+    it('does not probe a rechecked video for Shorts again', function (): void {
+        fakeVideosList('videos.list-playability.json');
+        Video::factory()->for(calmChannel())->create([
+            'youtube_video_id' => 'calmplain01',
+            'duration_seconds' => 40,
+            'is_short' => false,
+            'published_at' => now()->subDays(2),
+            'enriched_at' => now()->subDay(),
+        ]);
+
+        $this->artisan('calm:enrich')->assertSuccessful();
+
+        Http::assertNotSent(fn ($request): bool => str_contains($request->url(), '/shorts/'));
+    });
+});

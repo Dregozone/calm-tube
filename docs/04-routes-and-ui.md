@@ -126,6 +126,10 @@ The home of the app. One reverse-chronological grid across all enabled channels.
 **Card anatomy** — thumbnail (archived, `/thumbnails/{id}`), duration badge bottom-right,
 archived title (2 lines, then truncate), channel avatar + display name, relative date.
 Watched cards are dimmed to ~55% opacity with a "watched" marker; hover reveals the actions.
+
+Two facts about a video can sit across the top left of its thumbnail, clear of the hover
+actions top right: **Can't play here** (amber, `not_embeddable_at` set — YouTube will only play
+it on youtube.com) and **Was live** (`streamed_at` set — it began as a stream, hover for when).
 A video you have written a note on carries a small, quiet pencil at the end of its meta line;
 no count, nothing else.
 
@@ -296,6 +300,17 @@ are never read as times), `m:ss`, `mm:ss` and `h:mm:ss` timestamps become button
 `data-calm-seek`; clicking one calls `player.seekTo(seconds, true)` and plays. A timestamp at or
 past the video's duration, when that is known, is left as plain text: it is a time of day or a
 score, not a moment in this video. All of it is `App\Support\DescriptionRenderer`.
+
+**Summary:** on a channel switched on for it ("Summarize descriptions" in the channel's
+settings, off by default), two plain sentences on what the video covers sit above the closed
+description, headed "Summary". They are written once, by the AI model, the first time the video
+is opened: the page renders as usual and then asks (`wire:init="summarize"`, as stale refreshes
+do), so a slow or absent model never holds it up. `App\Services\DescriptionSummaries` skips a
+description under `calm-tube.summaries.min_chars` and never asks about a video twice once the
+model has answered (`videos.summarized_at`); if the model is unreachable nothing is stored and
+the next visit asks again. The archived description is never changed. The summary only
+describes: it never says whether the video is worth watching. `php artisan calm:summarize
+--limit=20` works through a backlog, newest first; it is not scheduled.
 
 **Chapters:** when the archived description has a chapter list (YouTube's own rule: three or
 more lines starting or ending with a timestamp, in order, the first at `0:00`), it is shown as
@@ -588,6 +603,10 @@ because the list is where you think about a channel as a whole.
 
 **Muted words** (added later): a textarea, one word or phrase a line; see
 [Muted words](#muted-words).
+
+**Summarize descriptions** (added later): a checkbox, off by default, that switches on the
+watch page's two-sentence AI summary for this channel's videos. Opt-in per channel because in
+production each summary is a paid model call.
 
 **Group** (added later): a channel can be in at most one channel group ("Learning", "Unwind").
 The select lists the groups there are, "No group", and "A new group…", which asks for a name.

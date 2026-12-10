@@ -110,6 +110,7 @@ unaffected, and the Videos page says what is missing.
 | `php artisan calm:archive` | Download thumbnails and avatars not yet stored locally (`--repair` also re-downloads any whose stored copy is missing) |
 | `php artisan calm:sample` | Re-apply channel sample limits across their whole history |
 | `php artisan calm:prune-runs` | Trim refresh history older than 30 days |
+| `php artisan calm:summarize` | Write AI summaries of descriptions on channels switched on for them (`--limit=20`, newest first) |
 | `php artisan calm:reading-list` | Fetch the YouTube videos and courses on Personal Assistant's reading list |
 | `php artisan backup:email-db` | Dump and zip the database, and email the zip; `--verify` reads it back first (see [Backups](#backups)) |
 | `php artisan calm:export {path?}` | Write channels and watch history to a JSON file (see [Exporting](#exporting)) |

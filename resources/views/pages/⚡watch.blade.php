@@ -3,6 +3,7 @@
 use App\Exceptions\ReadingListException;
 use App\Models\ReadingListItem;
 use App\Models\Video;
+use App\Services\DescriptionSummaries;
 use App\Services\ReadingList\ReadingListSync;
 use App\Support\DescriptionRenderer;
 use Illuminate\Support\HtmlString;
@@ -130,12 +131,48 @@ new class extends Component
     }
 
     /**
+     * Whether to ask the model for a summary once the page has rendered.
+     */
+    public function wantsSummary(): bool
+    {
+        return app(DescriptionSummaries::class)->wants($this->video);
+    }
+
+    /**
+     * Called by wire:init, after the page is on screen, so a slow or absent
+     * model never holds the page up. Failing leaves the page as it was.
+     */
+    public function summarize(DescriptionSummaries $summaries): void
+    {
+        $summaries->summarize($this->video);
+    }
+
+    /**
      * The player reports a video YouTube no longer has, which is the earliest
      * signal available; the nightly sweep would otherwise find it eventually.
      */
     public function markUnavailable(): void
     {
         $this->video->forceFill(['unavailable_at' => now()])->save();
+    }
+
+    /**
+     * The player refused to show the video here (embedding off, or a
+     * restriction it cannot get past), which marks its card "Can't play here".
+     */
+    public function markNotEmbeddable(): void
+    {
+        if (! $this->video->isNotEmbeddable()) {
+            $this->video->forceFill(['not_embeddable_at' => now()])->save();
+        }
+    }
+
+    /**
+     * It played after all, so whatever stopped it before no longer does.
+     */
+    public function markEmbeddable(): void
+    {
+        $this->video->forceFill(['not_embeddable_at' => null])->save();
     }
 
     /**
@@ -367,7 +404,7 @@ new class extends Component
     }
 }; ?>
 
-<section class="w-full px-4 pb-12 pt-3 lg:px-6">
+<section class="w-full px-4 pb-12 pt-3 lg:px-6" @if ($this->wantsSummary()) wire:init="summarize" @endif>
     {{-- As large as the viewport allows while staying whole: the width is
          capped by the height left over, so the player never runs off screen.
          The way back sits in the gutter beside it, where the pointer goes
@@ -415,6 +452,7 @@ new class extends Component
                     data-outro-seconds="{{ $this->outroSeconds() }}"
                     data-seek-seconds="{{ config('calm-tube.player.seek_seconds') }}"
                     data-autoplay="{{ $this->shouldAutoplay() ? 1 : 0 }}"
+                    data-not-embeddable="{{ $this->video->isNotEmbeddable() ? 1 : 0 }}"
                     data-celebrate="{{ $this->readingListItem ? 1 : 0 }}"
                     data-finish-percent="{{ $this->readingListItem ? config('calm-tube.reading_list.finished_at_percent') : 0 }}"
                     data-iframe-api="{{ config('calm-tube.player.iframe_api_url') }}"
@@ -626,6 +664,16 @@ new class extends Component
             </div>
         @endif
 
+        {{-- Two sentences on what the video covers, from the archived
+             description, for channels switched on for it. It describes; it
+             never says whether the video is worth watching. --}}
+        @if ($this->video->description_summary)
+            <div class="mt-6 border-t border-zinc-200 pt-6 dark:border-zinc-700">
+                <flux:heading size="sm">{{ __('Summary') }}</flux:heading>
+                <flux:text class="mt-1">{{ $this->video->description_summary }}</flux:text>
+            </div>
+        @endif
+
         {{-- Closed until asked for. A description is mostly links out —
              sponsors, socials, the author's other videos — and none of that
              should be in front of you while you are deciding what to watch. --}}
@@ -766,6 +814,9 @@ new class extends Component
         let outro = Number(stage.dataset.outroSeconds || 0);
         const seekStep = Number(stage.dataset.seekSeconds || 10);
         const autoplay = stage.dataset.autoplay === '1';
+        // Told so by an earlier player error or by the nightly recheck; the
+        // first time it plays clears it.
+        let notEmbeddable = stage.dataset.notEmbeddable === '1';
         const celebrate = stage.dataset.celebrate === '1' && celebration !== null;
         const finishPercent = Number(stage.dataset.finishPercent || 0);
         let rate = Number(stage.dataset.playbackRate || 1);
@@ -986,6 +1037,11 @@ new class extends Component
                     onReady: start,
                     onStateChange(event) {
                         if (event.data === YT.PlayerState.PLAYING) {
+                            if (notEmbeddable) {
+                                notEmbeddable = false;
+                                $wire.markEmbeddable();
+                            }
+
                             // Playing on through the outro is expected, and
                             // must not call off the countdown it started.
                             if (! finishedEarly) {
@@ -1018,6 +1074,9 @@ new class extends Component
                         // disabled by the owner.
                         if (event.data === 100) {
                             $wire.markUnavailable();
+                        } else if (event.data === 101 || event.data === 150) {
+                            notEmbeddable = true;
+                            $wire.markNotEmbeddable();
                         }
 
                         stopCountdown();

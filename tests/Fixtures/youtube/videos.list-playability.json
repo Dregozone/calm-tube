@@ -1,0 +1,37 @@
+{
+  "kind": "youtube#videoListResponse",
+  "etag": "calm-tube-playability-etag",
+  "pageInfo": { "totalResults": 5, "resultsPerPage": 5 },
+  "items": [
+    {
+      "kind": "youtube#video",
+      "id": "calmnoembed",
+      "contentDetails": { "duration": "PT9M41S", "definition": "hd" },
+      "status": { "uploadStatus": "processed", "privacyStatus": "public", "embeddable": false }
+    },
+    {
+      "kind": "youtube#video",
+      "id": "calmagerest",
+      "contentDetails": { "duration": "PT21M3S", "definition": "hd", "contentRating": { "ytRating": "ytAgeRestricted" } },
+      "status": { "uploadStatus": "processed", "privacyStatus": "public", "embeddable": true }
+    },
+    {
+      "kind": "youtube#video",
+      "id": "calmblocked",
+      "contentDetails": { "duration": "PT14M0S", "definition": "hd", "regionRestriction": { "blocked": ["GB", "DE"] } },
+      "status": { "uploadStatus": "processed", "privacyStatus": "public", "embeddable": true }
+    },
+    {
+      "kind": "youtube#video",
+      "id": "calmallowed",
+      "contentDetails": { "duration": "PT14M0S", "definition": "hd", "regionRestriction": { "allowed": ["US", "CA"] } },
+      "status": { "uploadStatus": "processed", "privacyStatus": "public", "embeddable": true }
+    },
+    {
+      "kind": "youtube#video",
+      "id": "calmplain01",
+      "contentDetails": { "duration": "PT12M4S", "definition": "hd" },
+      "status": { "uploadStatus": "processed", "privacyStatus": "public", "embeddable": true }
+    }
+  ]
+}

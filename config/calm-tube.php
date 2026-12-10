@@ -82,6 +82,26 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Availability
+    |--------------------------------------------------------------------------
+    |
+    | A video can disappear, or stop being playable here, after it arrives.
+    | calm:enrich looks again at unwatched videos from the last recheck_days,
+    | each at most once every recheck_after_hours, at one quota unit per 50:
+    | gone ones leave the feed, and "Can't play here" is set or cleared.
+    | region is the two-letter country you watch from, used to spot a video
+    | blocked there; left null, region blocks are not looked for.
+    |
+    */
+
+    'availability' => [
+        'region' => null,
+        'recheck_days' => 90,
+        'recheck_after_hours' => 20,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Health
     |--------------------------------------------------------------------------
     |
@@ -222,6 +242,33 @@ return [
 
         // A local model on a laptop is slow, and this runs inside a refresh.
         'timeout' => 90,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Description Summaries
+    |--------------------------------------------------------------------------
+    |
+    | Two plain sentences on what a video covers, above its closed description
+    | on the watch page. Only on channels you switch it on for in the channel's
+    | settings, since in production each one is a paid call, and only once per
+    | video. Asked for after the page has rendered, so a slow or absent model
+    | never holds the page up.
+    |
+    */
+
+    'summaries' => [
+        // Shorter than this says too little to condense.
+        'min_chars' => 200,
+
+        // How much of the description the model is shown.
+        'description_chars' => 4000,
+
+        // The longest summary kept, in characters.
+        'max_chars' => 400,
+
+        // A web request gets 30 seconds from PHP.
+        'timeout' => 25,
     ],
 
     /*

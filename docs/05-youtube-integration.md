@@ -186,7 +186,7 @@ of 1. Never call this per video.
 | absent | Ordinary uploaded video | `live_status = none` |
 | `scheduledStartTime`, no `actualStartTime` | Premiere or scheduled stream | `upcoming`, `scheduled_start_at` set |
 | `actualStartTime`, no `actualEndTime` | Live right now | `live` |
-| both present | Stream finished; now an ordinary video | `none` |
+| both present | Stream finished; now an ordinary video | `none`, `streamed_at = actualStartTime` |
 
 Only `none` appears in the feed. An `upcoming` or `live` row is stored but invisible, and
 becomes visible automatically once a later refresh re-checks it. That re-check is what
@@ -194,12 +194,29 @@ becomes visible automatically once a later refresh re-checks it. That re-check i
 and is the one place where an existing video row is updated — durations and status only,
 never title or thumbnail.
 
+A finished stream keeps `streamed_at`, so its card says "Was live" and is easy to tell from
+the edited upload a channel often posts afterwards. The API describes a premiere exactly as
+it does a stream, so a premiere is marked too.
+
 ### Availability
 
 IDs sent in the request but absent from `items` are deleted, private, or otherwise gone.
 Those get `unavailable_at = now()` and drop out of the feed, while their archived title,
 description and thumbnail remain readable on their watch page. A video that YouTube has
 removed still exists in your library, which is a feature of an archive.
+
+A video can also come back but refuse to play anywhere other than YouTube. All of this is in
+parts already requested, at no extra cost: `status.embeddable = false`,
+`contentDetails.contentRating.ytRating = ytAgeRestricted`, or a `regionRestriction` that
+excludes `calm-tube.availability.region` (ignored while that is null). Such a video gets
+`not_embeddable_at` and stays in the feed, its card marked "Can't play here".
+
+Both can happen after a video arrives — a channel deletes and re-uploads, or turns embedding
+off — so `calm:enrich` also rechecks unwatched, unhidden videos published within
+`availability.recheck_days` (90) whose `enriched_at` is older than
+`availability.recheck_after_hours` (20). At one unit per 50 that is a handful of units a day,
+spent after missing details and within the same quota headroom. A recheck never probes for
+Shorts again.
 
 ### `channels.list` — resolution and metadata
 
@@ -613,12 +630,12 @@ Wire it up inside an Alpine component on the watch page, with `@script` so it su
 | --- | --- | --- |
 | `onReady` | — | Enable the manual controls |
 | `onStateChange` | `YT.PlayerState.ENDED` (0) | **Show the overlay panel, call `$wire.markWatched()`** |
-| `onStateChange` | `PLAYING` (1) | Hide the overlay if it's showing (covers replay) |
+| `onStateChange` | `PLAYING` (1) | Hide the overlay if it's showing (covers replay); clear `not_embeddable_at` with `$wire.markEmbeddable()` if it was set |
 | `onStateChange` | `PAUSED` (2), `BUFFERING` (3), `CUED` (5), `UNSTARTED` (-1) | Ignored |
 | `onError` | 2 | Invalid video ID — "This video couldn't be loaded" |
 | `onError` | 5 | HTML5 player error — same panel, suggest opening on YouTube |
 | `onError` | 100 | Video removed or private — mark `unavailable_at`, show the archived metadata |
-| `onError` | 101 / 150 | Embedding disabled by the owner — "Open on YouTube ↗" |
+| `onError` | 101 / 150 | Embedding disabled or restricted — set `not_embeddable_at` with `$wire.markNotEmbeddable()`, "Open on YouTube ↗" |
 
 `onError` 100 is worth wiring back to the server with `$wire.markUnavailable()`: it is the
 fastest signal that a video has gone, faster than the next enrichment sweep.

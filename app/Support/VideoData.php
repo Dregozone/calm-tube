@@ -18,5 +18,7 @@ class VideoData
         public ?int $durationSeconds = null,
         public LiveStatus $liveStatus = LiveStatus::None,
         public ?CarbonImmutable $scheduledStartAt = null,
+        public ?CarbonImmutable $streamedAt = null,
+        public bool $isEmbeddable = true,
     ) {}
 }

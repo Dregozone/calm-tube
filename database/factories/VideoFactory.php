@@ -118,6 +118,22 @@ class VideoFactory extends Factory
     }
 
     /**
+     * Still on YouTube, but its owner or a restriction keeps it off embeds.
+     */
+    public function notEmbeddable(): static
+    {
+        return $this->state(fn (): array => ['not_embeddable_at' => now()->subDay()]);
+    }
+
+    /**
+     * A live stream that has finished, now an ordinary video.
+     */
+    public function streamed(): static
+    {
+        return $this->state(fn (): array => ['streamed_at' => now()->subDays(2)]);
+    }
+
+    /**
      * Its thumbnail has been downloaded and is served from disk.
      */
     /**

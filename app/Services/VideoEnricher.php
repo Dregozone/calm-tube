@@ -12,7 +12,7 @@ use Illuminate\Support\Collection;
 
 /**
  * Fills in what the RSS feed cannot say: duration, live status, whether the
- * video still exists, and whether it is a Short.
+ * video still exists or can be played here, and whether it is a Short.
  *
  * Never touches the title, description or archived thumbnail. Those are
  * written once at first ingest and are not this class's business.
@@ -98,7 +98,10 @@ class VideoEnricher
             'duration_seconds' => $detail->durationSeconds,
             'live_status' => $detail->liveStatus,
             'scheduled_start_at' => $detail->scheduledStartAt,
+            'streamed_at' => $detail->streamedAt,
             'unavailable_at' => null,
+            // Kept from the first time it was seen, so it says how long.
+            'not_embeddable_at' => $detail->isEmbeddable ? null : ($video->not_embeddable_at ?? now()),
             'enriched_at' => now(),
         ])->save();
     }
