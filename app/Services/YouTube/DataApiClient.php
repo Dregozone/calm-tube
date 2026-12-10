@@ -368,7 +368,57 @@ class DataApiClient
             scheduledStartAt: $scheduledStartAt === null
                 ? null
                 : CarbonImmutable::parse($scheduledStartAt),
+            streamedAt: $this->streamedAt($item),
+            isEmbeddable: $this->isEmbeddable($item),
         );
+    }
+
+    /**
+     * When a stream that has finished went live. A premiere counts too: the
+     * API describes one exactly as it does a stream.
+     */
+    private function streamedAt(mixed $item): ?CarbonImmutable
+    {
+        $startedAt = $this->text(data_get($item, 'liveStreamingDetails.actualStartTime'));
+
+        if ($startedAt === null || $this->text(data_get($item, 'liveStreamingDetails.actualEndTime')) === null) {
+            return null;
+        }
+
+        return CarbonImmutable::parse($startedAt);
+    }
+
+    /**
+     * Whether YouTube's player will show this video on a site other than
+     * YouTube. Owners can turn embedding off; an age-restricted video asks
+     * for a sign-in the embed cannot give; a region block applies only if
+     * calm-tube.availability.region says where you are.
+     */
+    private function isEmbeddable(mixed $item): bool
+    {
+        if (data_get($item, 'status.embeddable') === false) {
+            return false;
+        }
+
+        if (data_get($item, 'contentDetails.contentRating.ytRating') === 'ytAgeRestricted') {
+            return false;
+        }
+
+        $region = config('calm-tube.availability.region');
+
+        if (! is_string($region) || $region === '') {
+            return true;
+        }
+
+        $region = strtoupper($region);
+        $blocked = data_get($item, 'contentDetails.regionRestriction.blocked');
+        $allowed = data_get($item, 'contentDetails.regionRestriction.allowed');
+
+        if (is_array($blocked) && in_array($region, $blocked, true)) {
+            return false;
+        }
+
+        return ! is_array($allowed) || in_array($region, $allowed, true);
     }
 
     /**

@@ -157,6 +157,25 @@ new class extends Component
     }
 
     /**
+     * The player refused to show the video here (embedding off, or a
+     * restriction it cannot get past), which marks its card "Can't play here".
+     */
+    public function markNotEmbeddable(): void
+    {
+        if (! $this->video->isNotEmbeddable()) {
+            $this->video->forceFill(['not_embeddable_at' => now()])->save();
+        }
+    }
+
+    /**
+     * It played after all, so whatever stopped it before no longer does.
+     */
+    public function markEmbeddable(): void
+    {
+        $this->video->forceFill(['not_embeddable_at' => null])->save();
+    }
+
+    /**
      * Speed belongs to the speaker, not to one video, so it is stored on the
      * channel and applied to everything it publishes from here on.
      */
@@ -433,6 +452,7 @@ new class extends Component
                     data-outro-seconds="{{ $this->outroSeconds() }}"
                     data-seek-seconds="{{ config('calm-tube.player.seek_seconds') }}"
                     data-autoplay="{{ $this->shouldAutoplay() ? 1 : 0 }}"
+                    data-not-embeddable="{{ $this->video->isNotEmbeddable() ? 1 : 0 }}"
                     data-celebrate="{{ $this->readingListItem ? 1 : 0 }}"
                     data-finish-percent="{{ $this->readingListItem ? config('calm-tube.reading_list.finished_at_percent') : 0 }}"
                     data-iframe-api="{{ config('calm-tube.player.iframe_api_url') }}"
@@ -794,6 +814,9 @@ new class extends Component
         let outro = Number(stage.dataset.outroSeconds || 0);
         const seekStep = Number(stage.dataset.seekSeconds || 10);
         const autoplay = stage.dataset.autoplay === '1';
+        // Told so by an earlier player error or by the nightly recheck; the
+        // first time it plays clears it.
+        let notEmbeddable = stage.dataset.notEmbeddable === '1';
         const celebrate = stage.dataset.celebrate === '1' && celebration !== null;
         const finishPercent = Number(stage.dataset.finishPercent || 0);
         let rate = Number(stage.dataset.playbackRate || 1);
@@ -1014,6 +1037,11 @@ new class extends Component
                     onReady: start,
                     onStateChange(event) {
                         if (event.data === YT.PlayerState.PLAYING) {
+                            if (notEmbeddable) {
+                                notEmbeddable = false;
+                                $wire.markEmbeddable();
+                            }
+
                             // Playing on through the outro is expected, and
                             // must not call off the countdown it started.
                             if (! finishedEarly) {
@@ -1046,6 +1074,9 @@ new class extends Component
                         // disabled by the owner.
                         if (event.data === 100) {
                             $wire.markUnavailable();
+                        } else if (event.data === 101 || event.data === 150) {
+                            notEmbeddable = true;
+                            $wire.markNotEmbeddable();
                         }
 
                         stopCountdown();
