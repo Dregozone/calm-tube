@@ -210,6 +210,69 @@ describe('Shorts', function (): void {
     });
 });
 
+describe('saving new videos for later', function (): void {
+    it('puts every new video on the Saved tab when the channel asks for it', function (): void {
+        Storage::fake('images');
+        fakeSuccessfulRefresh();
+        $channel = Channel::factory()->savingNewVideosForLater()->create(['youtube_channel_id' => CALM_CHANNEL_ID]);
+
+        $this->refresher->refresh($channel);
+
+        expect(Video::inFeed()->savedForLater()->count())->toBe(15)
+            ->and(Video::inFeed()->notSavedForLater()->count())->toBe(0);
+    });
+
+    it('leaves new videos on Unwatched unless the channel asks', function (): void {
+        Storage::fake('images');
+        fakeSuccessfulRefresh();
+
+        $this->refresher->refresh(calmChannel());
+
+        expect(Video::savedForLater()->count())->toBe(0);
+    });
+
+    it('never saves a Short', function (): void {
+        Storage::fake('images');
+        fakeFeed('feed-single-entry.xml');
+        fakeVideosList('videos.list-short.json');
+        fakeShortsProbe(200);
+
+        $this->refresher->refresh(calmChannel(['saves_new_videos_for_later' => true]));
+
+        expect(Video::sole()->saved_for_later_at)->toBeNull();
+    });
+
+    it('leaves the videos already here where they are', function (): void {
+        Storage::fake('images');
+        fakeFeedSequence('feed-single-entry.xml', 'feed.xml');
+        fakeVideosList();
+        fakeThumbnailDownloads();
+        $channel = calmChannel();
+
+        $this->refresher->refresh($channel);
+        $channel->forceFill(['saves_new_videos_for_later' => true])->save();
+        $this->refresher->refresh($channel->fresh());
+
+        expect(Video::where('youtube_video_id', CALM_VIDEO_ID)->sole()->saved_for_later_at)->toBeNull()
+            ->and(Video::savedForLater()->count())->toBe(14);
+    });
+
+    it('saves what the uploads playlist finds when the feed is down', function (): void {
+        Storage::fake('images');
+        fakeFeed('feed.xml', 404);
+        fakeUploadsPlaylist('playlist-items-page2.json');
+        fakeVideosList('videos.list-empty.json');
+        fakeThumbnailDownloads();
+
+        $this->refresher->refresh(calmChannel([
+            'uploads_playlist_id' => 'UUMOqf8ab-42UUQIdVoKwjlQ',
+            'saves_new_videos_for_later' => true,
+        ]));
+
+        expect(Video::savedForLater()->count())->toBe(30);
+    });
+});
+
 describe('degrading without the API', function (): void {
     it('still ingests videos when no API key is configured', function (): void {
         Storage::fake('images');

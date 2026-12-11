@@ -147,7 +147,8 @@ they are remembered in the session too, so coming back from a video lands on the
 Changing any of them resets to page 1.
 
 **Saved for later:** "Save for later" on the watch page sets `saved_for_later_at`, which moves
-the video off the Unwatched tab and onto Saved; All still shows it, as All is everything still
+the video off the Unwatched tab and onto Saved (a channel can also save its new videos as they
+arrive: see the channel editor's "Save new videos for later"); All still shows it, as All is everything still
 to watch, saved or not. Watched videos are left off every feed tab and are found on their
 channel's page instead. It is only somewhere to put a video for
 another time: watching it, or hiding it, clears the flag, and marking it unwatched again does not
@@ -607,6 +608,13 @@ because the list is where you think about a channel as a whole.
 **Summarize descriptions** (added later): a checkbox, off by default, that switches on the
 watch page's two-sentence AI summary for this channel's videos. Opt-in per channel because in
 production each summary is a paid model call.
+
+**Save new videos for later** (added later): a checkbox, off by default. When on, every video a
+refresh or backfill first stores from this channel goes straight onto the feed's Saved tab
+(`NewVideoSaver`, run after Shorts detection, so a Short never carries the flag). It only ever
+acts on videos as they arrive: switching it on moves nothing already here, switching it off
+unsaves nothing, and a video taken off Saved by hand stays off. Sample limits, snoozing and
+muted words still decide whether a saved video reaches the feed at all.
 
 **Group** (added later): a channel can be in at most one channel group ("Learning", "Unwind").
 The select lists the groups there are, "No group", and "A new group…", which asks for a name.

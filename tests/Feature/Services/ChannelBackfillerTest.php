@@ -120,3 +120,19 @@ it('handles a channel whose uploads playlist is empty', function (): void {
 
     expect($this->backfiller->backfill($channel, depth: 200))->toBeEmpty();
 });
+
+it('saves what it recovers for later when the channel asks for it', function (bool $savesNewVideos, int $saved): void {
+    fakeUploadsPlaylist();
+    fakeVideosList('videos.list-empty.json');
+    $channel = calmChannel([
+        'uploads_playlist_id' => 'UUMOqf8ab-42UUQIdVoKwjlQ',
+        'saves_new_videos_for_later' => $savesNewVideos,
+    ]);
+
+    $this->backfiller->backfill($channel, depth: 200);
+
+    expect($channel->videos()->savedForLater()->count())->toBe($saved);
+})->with([
+    'asked' => [true, 80],
+    'not asked' => [false, 0],
+]);

@@ -32,6 +32,7 @@ channels ──< videos
 | `sample_limit` | integer | yes | `null` | Uploads a day that reach the feed; null is all of them |
 | `muted_words` | text (JSON list) | yes | `null` | Words or phrases never wanted from this channel; matched case-insensitively against archived titles |
 | `summarizes_descriptions` | boolean | no | `false` | The watch page asks the AI model for a two-sentence summary of each video's description. Factory state `summarizingDescriptions()` |
+| `saves_new_videos_for_later` | boolean | no | `false` | Each video a refresh or backfill first stores from this channel gets `saved_for_later_at` set, Shorts excepted, so it lands on the feed's Saved tab. Never applied to videos already stored. Factory state `savingNewVideosForLater()` |
 | `feed_etag` | string | yes | null | For conditional RSS requests |
 | `feed_last_modified` | string | yes | null | For conditional RSS requests |
 | `last_refreshed_at` | timestamp | yes | null | Last **successful** refresh |
@@ -63,7 +64,7 @@ directly.
 | `resume_seconds` | integer | yes | null | How far in you got; null means not started, or finished |
 | `sampled_out_at` | timestamp | yes | null | Held back by the channel's sample limit; still archived |
 | `muted_at` | timestamp | yes | null | Set aside for a muted word in its archived title; excluded by `scopeInFeed()`, not `scopeViewable()`. Factory state `muted()` |
-| `saved_for_later_at` | timestamp | yes | null | Saved from the watch page: off the feed's Unwatched tab, on its All and Saved tabs. Cleared when watched or hidden |
+| `saved_for_later_at` | timestamp | yes | null | Saved from the watch page, or on arrival from a channel with `saves_new_videos_for_later`: off the feed's Unwatched tab, on its All and Saved tabs. Cleared when watched or hidden |
 | `on_reading_list_at` | timestamp | yes | null | Set once the video has been on the reading list, and never cleared: it is the videos page's from then on, never in the feed and never counted by a sample limit |
 | `thumbnail_url` | string | yes | null | Source URL; fallback when no local file |
 | `thumbnail_path` | string | yes | null | Archived file, relative to the configured disk |

@@ -2,6 +2,7 @@
 
 use App\Models\Channel;
 use App\Models\ChannelGroup;
+use App\Models\Video;
 use Livewire\Livewire;
 
 beforeEach(function (): void {
@@ -120,4 +121,36 @@ it('leaves description summaries off until you switch them on', function (): voi
         ->call('save');
 
     expect($channel->fresh()->summarizes_descriptions)->toBeFalse();
+});
+
+it('leaves saving new videos for later off until you switch it on', function (): void {
+    $channel = calmChannel();
+
+    Livewire::test('channel-editor')
+        ->call('edit', $channel->id)
+        ->assertSet('saveNewVideosForLater', false)
+        ->set('saveNewVideosForLater', true)
+        ->call('save');
+
+    expect($channel->fresh()->saves_new_videos_for_later)->toBeTrue();
+
+    Livewire::test('channel-editor')
+        ->call('edit', $channel->id)
+        ->assertSet('saveNewVideosForLater', true)
+        ->set('saveNewVideosForLater', false)
+        ->call('save');
+
+    expect($channel->fresh()->saves_new_videos_for_later)->toBeFalse();
+});
+
+it('does not move what is already here when saving new videos for later is switched on', function (): void {
+    $channel = calmChannel();
+    $video = Video::factory()->for($channel)->create();
+
+    Livewire::test('channel-editor')
+        ->call('edit', $channel->id)
+        ->set('saveNewVideosForLater', true)
+        ->call('save');
+
+    expect($video->fresh()->saved_for_later_at)->toBeNull();
 });
