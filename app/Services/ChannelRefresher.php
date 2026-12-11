@@ -47,6 +47,7 @@ class ChannelRefresher
         private readonly VideoEnricher $enricher,
         private readonly ChannelBackfiller $backfiller,
         private readonly ChannelSampler $sampler,
+        private readonly NewVideoSaver $saver,
     ) {}
 
     public function refresh(
@@ -70,6 +71,10 @@ class ChannelRefresher
             : $this->store($channel, $feed->entries);
 
         $degradedBecause = $this->enrich($created);
+
+        // After Shorts detection. Anything recovered below is saved by the
+        // backfiller that finds it.
+        $this->saver->applyTo($channel, $created);
 
         $recovered = $this->recoverOverflow($channel, $feed->entries, $created->count());
 
