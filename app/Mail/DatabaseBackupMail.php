@@ -2,6 +2,7 @@
 
 namespace App\Mail;
 
+use App\Support\BackupVerification;
 use Illuminate\Bus\Queueable;
 use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Attachment;
@@ -20,15 +21,22 @@ class DatabaseBackupMail extends Mailable
         public readonly string $backupFilename,
         public readonly int $backupSize,
         public readonly bool $attached = true,
+        public readonly ?BackupVerification $verification = null,
     ) {}
 
     public function envelope(): Envelope
     {
         $subject = config('app.name').' — Database Backup '.now()->format('Y-m-d H:i');
 
-        return new Envelope(
-            subject: $this->attached ? $subject : $subject.' (too big to attach)',
-        );
+        if (! $this->attached) {
+            $subject .= ' (too big to attach)';
+        }
+
+        if ($this->verification?->passed() === false) {
+            $subject .= ' (verification failed)';
+        }
+
+        return new Envelope(subject: $subject);
     }
 
     public function content(): Content

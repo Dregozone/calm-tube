@@ -305,6 +305,16 @@ return [
             'failed_jobs',
             'refresh_runs',
         ],
+
+        /*
+         * Tables `backup:email-db --verify` counts in the restored backup and
+         * compares with the live database. None of them may be excluded above.
+         */
+        'verify_tables' => [
+            'channels',
+            'videos',
+            'mixes',
+        ],
     ],
 
     /*

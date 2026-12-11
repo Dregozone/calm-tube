@@ -3,6 +3,8 @@
 namespace App\Console\Commands;
 
 use App\Mail\DatabaseBackupMail;
+use App\Services\BackupVerifier;
+use App\Support\BackupVerification;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
@@ -11,8 +13,9 @@ use Illuminate\Support\Number;
 /**
  * Dumps and zips the database with spatie/laravel-backup, then emails the zip.
  *
- * The same command as Evoluna and Whenish, so Forge schedules it the same way:
- * a daily job running `php artisan backup:email-db`. Archived images and
+ * Scheduled weekly in routes/console.php with `--verify`, which reads the new
+ * zip back and compares its row counts with the live database before the
+ * email goes, so a backup that could not be restored says so. Archived images and
  * throwaway tables are left out (`backup.mail.excluded_tables`): the images
  * can be downloaded again, and leaving them out keeps the zip small enough to
  * attach. A zip still too big for Resend is not attached; the email says so,
@@ -20,11 +23,12 @@ use Illuminate\Support\Number;
  */
 class EmailDatabaseBackup extends Command
 {
-    protected $signature = 'backup:email-db';
+    protected $signature = 'backup:email-db
+        {--verify : Read the new backup back and compare its row counts with the database}';
 
     protected $description = 'Run a database backup and email it via Resend';
 
-    public function handle(): int
+    public function handle(BackupVerifier $verifier): int
     {
         $recipient = config('backup.mail.recipient');
 
@@ -64,19 +68,38 @@ class EmailDatabaseBackup extends Command
         $filename = basename($latest);
         $size = $disk->size($latest);
         $attach = $this->encodedSize($size) <= (int) config('backup.mail.attachment_limit_bytes');
+        $verification = $this->option('verify') ? $this->verify($verifier, $disk->path($latest)) : null;
 
         // Sent synchronously: the attachment is read from local disk, which a queued job may not share.
-        Mail::to((string) $recipient)->send(new DatabaseBackupMail($disk->path($latest), $filename, $size, $attach));
+        Mail::to((string) $recipient)->send(new DatabaseBackupMail($disk->path($latest), $filename, $size, $attach, $verification));
 
         if (! $attach) {
             $this->warn("{$filename} is ".Number::fileSize($size).', too big to attach. Emailed without it.');
-
-            return self::SUCCESS;
+        } else {
+            $this->info("Database backup emailed to {$recipient} with attachment {$filename}.");
         }
 
-        $this->info("Database backup emailed to {$recipient} with attachment {$filename}.");
+        return $verification?->passed() === false ? self::FAILURE : self::SUCCESS;
+    }
 
-        return self::SUCCESS;
+    /**
+     * Checks the zip against the first backed-up connection, the app's own.
+     */
+    private function verify(BackupVerifier $verifier, string $zipPath): BackupVerification
+    {
+        $connection = (string) (config('backup.backup.source.databases')[0] ?? config('database.default'));
+
+        $tables = array_values(array_map(strval(...), (array) config('backup.mail.verify_tables', [])));
+
+        $verification = $verifier->verify($zipPath, $connection, $tables);
+
+        if ($verification->passed()) {
+            $this->info($verification->summary());
+        } else {
+            $this->error($verification->summary());
+        }
+
+        return $verification;
     }
 
     /**

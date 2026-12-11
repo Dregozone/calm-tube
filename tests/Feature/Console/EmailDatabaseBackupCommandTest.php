@@ -1,9 +1,13 @@
 <?php
 
 use App\Mail\DatabaseBackupMail;
+use App\Services\BackupVerifier;
+use App\Support\BackupVerification;
+use Illuminate\Console\Scheduling\Event;
 use Illuminate\Mail\Attachment;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Schedule;
 use Illuminate\Support\Facades\Storage;
 
 /*
@@ -133,4 +137,61 @@ it('fails when the backup itself fails', function (): void {
         ->assertFailed();
 
     Mail::assertNothingSent();
+});
+
+it('verifies the backup it made and says so in the email', function (): void {
+    config()->set('backup.mail.verify_tables', ['channels']);
+
+    $this->artisan('backup:email-db', ['--verify' => true])
+        ->expectsOutputToContain('Verified: the backup holds channels 1.')
+        ->assertSuccessful();
+
+    Mail::assertSent(DatabaseBackupMail::class, function (DatabaseBackupMail $mail): bool {
+        $mail->assertSeeInHtml('Verified: the backup holds channels 1.');
+
+        return ! str_contains((string) $mail->envelope()->subject, 'verification failed');
+    });
+});
+
+it('fails and says so in the email when verification fails', function (): void {
+    $this->mock(BackupVerifier::class)
+        ->shouldReceive('verify')
+        ->andReturn(new BackupVerification(['channels' => ['backup' => 0, 'live' => 1]]));
+
+    $this->artisan('backup:email-db', ['--verify' => true])
+        ->expectsOutputToContain('The backup does not match the database: channels 0 in the backup but 1 live.')
+        ->assertFailed();
+
+    Mail::assertSent(DatabaseBackupMail::class, function (DatabaseBackupMail $mail): bool {
+        $mail->assertSeeInHtml('This backup failed verification.');
+
+        return str_contains((string) $mail->envelope()->subject, '(verification failed)');
+    });
+});
+
+describe('the schedule', function (): void {
+    function backupEvent(): Event
+    {
+        $events = collect(Schedule::events())
+            ->filter(fn (Event $event): bool => str_contains((string) $event->command, 'backup:email-db'));
+
+        expect($events)->toHaveCount(1);
+
+        return $events->first();
+    }
+
+    it('runs the verified backup weekly on a Sunday night', function (): void {
+        $event = backupEvent();
+
+        expect($event->expression)->toBe('20 3 * * 0')
+            ->and($event->command)->toContain('--verify');
+    });
+
+    it('skips the backup when no recipient is configured', function (): void {
+        expect(backupEvent()->filtersPass(app()))->toBeTrue();
+
+        config()->set('backup.mail.recipient');
+
+        expect(backupEvent()->filtersPass(app()))->toBeFalse();
+    });
 });
