@@ -67,6 +67,14 @@ class ChannelFactory extends Factory
     }
 
     /**
+     * Every new video it publishes goes straight onto the Saved tab.
+     */
+    public function savingNewVideosForLater(): static
+    {
+        return $this->state(fn (): array => ['saves_new_videos_for_later' => true]);
+    }
+
+    /**
      * Uploads held until the week closes, then the best few picked.
      */
     public function pickedWeekly(int $limit = 2, ?string $note = 'Long-form business teaching.'): static

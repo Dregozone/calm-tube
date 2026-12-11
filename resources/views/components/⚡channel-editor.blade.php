@@ -52,6 +52,9 @@ new class extends Component
     /** Ask the AI model for a short summary of each video's description. Off unless chosen. */
     public bool $summarizeDescriptions = false;
 
+    /** Send every new video straight to the Saved tab. Off unless chosen. */
+    public bool $saveNewVideosForLater = false;
+
     #[On('edit-channel')]
     public function edit(int $channelId): void
     {
@@ -68,6 +71,7 @@ new class extends Component
         $this->newGroupName = '';
         $this->mutedWords = implode("\n", $channel->mutedWords());
         $this->summarizeDescriptions = $channel->summarizes_descriptions;
+        $this->saveNewVideosForLater = $channel->saves_new_videos_for_later;
         $this->resetErrorBag();
         $this->editOpen = true;
     }
@@ -93,6 +97,7 @@ new class extends Component
             'newGroupName' => ['exclude_unless:groupId,new', 'required', 'string', 'max:64'],
             'mutedWords' => ['nullable', 'string', 'max:2000'],
             'summarizeDescriptions' => ['boolean'],
+            'saveNewVideosForLater' => ['boolean'],
         ]);
 
         $words = array_values(array_unique(array_filter(
@@ -118,6 +123,7 @@ new class extends Component
             'channel_group_id' => $groupId,
             'muted_words' => $words === [] ? null : $words,
             'summarizes_descriptions' => $this->summarizeDescriptions,
+            'saves_new_videos_for_later' => $this->saveNewVideosForLater,
         ])->save();
 
         // A group nobody is in any more is gone, so the feed's filter never
@@ -266,6 +272,12 @@ new class extends Component
                     wire:model="summarizeDescriptions"
                     :label="__('Summarize descriptions')"
                     :description="__('Two plain sentences on what each video covers, above its description on the watch page, written once by the AI model when you first open it. Off unless you switch it on: in production each summary is a paid call.')"
+                />
+
+                <flux:checkbox
+                    wire:model="saveNewVideosForLater"
+                    :label="__('Save new videos for later')"
+                    :description="__('Each new video from this channel goes straight onto the Saved tab instead of Unwatched. Only videos found from now on: what is already here stays where it is.')"
                 />
 
                 @error('sampleLimit')
