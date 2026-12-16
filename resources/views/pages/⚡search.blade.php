@@ -77,7 +77,7 @@ new #[Title('Search')] class extends Component
                 ->whereHas('channel', fn (Builder $channelQuery): Builder => $channelQuery
                     ->where('youtube_channel_id', $this->channel)));
 
-        // LIKE ignores case on SQLite but not on Postgres, where ILIKE does the same job
+        // LIKE ignores case on MySQL and SQLite but not on Postgres, where ILIKE does the same job
         $like = $query->getConnection()->getDriverName() === 'pgsql' ? 'ILIKE' : 'LIKE';
 
         foreach ($this->terms() as $term) {
