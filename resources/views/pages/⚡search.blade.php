@@ -77,14 +77,17 @@ new #[Title('Search')] class extends Component
                 ->whereHas('channel', fn (Builder $channelQuery): Builder => $channelQuery
                     ->where('youtube_channel_id', $this->channel)));
 
+        // LIKE ignores case on MySQL and SQLite but not on Postgres, where ILIKE does the same job
+        $like = $query->getConnection()->getDriverName() === 'pgsql' ? 'ILIKE' : 'LIKE';
+
         foreach ($this->terms() as $term) {
             $pattern = '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $term).'%';
 
             $query->where(fn (Builder $termQuery): Builder => $termQuery
-                ->whereRaw("title LIKE ? ESCAPE '!'", [$pattern])
-                ->orWhereRaw("description LIKE ? ESCAPE '!'", [$pattern])
+                ->whereRaw("title {$like} ? ESCAPE '!'", [$pattern])
+                ->orWhereRaw("description {$like} ? ESCAPE '!'", [$pattern])
                 ->orWhereHas('notes', fn (Builder $noteQuery): Builder => $noteQuery
-                    ->whereRaw("body LIKE ? ESCAPE '!'", [$pattern])));
+                    ->whereRaw("body {$like} ? ESCAPE '!'", [$pattern])));
         }
 
         return $query

@@ -48,5 +48,5 @@ it('is scheduled once a day', function (): void {
         ->filter(fn ($event): bool => str_contains((string) $event->command, 'calm:reading-list'));
 
     expect($events)->toHaveCount(1)
-        ->and($events->first()->expression)->toBe('30 5 * * *');
+        ->and($events->first()->expression)->toBe('0 3 * * *');
 });

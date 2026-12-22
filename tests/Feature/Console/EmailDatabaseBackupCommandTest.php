@@ -183,7 +183,7 @@ describe('the schedule', function (): void {
     it('runs the verified backup weekly on a Sunday night', function (): void {
         $event = backupEvent();
 
-        expect($event->expression)->toBe('20 3 * * 0')
+        expect($event->expression)->toBe('0 3 * * 0')
             ->and($event->command)->toContain('--verify');
     });
 

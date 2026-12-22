@@ -71,5 +71,5 @@ it('is scheduled weekly', function (): void {
         ->filter(fn ($event): bool => str_contains((string) $event->command, 'calm:prune-runs'));
 
     expect($events)->toHaveCount(1)
-        ->and($events->first()->expression)->toBe('0 5 * * 1');
+        ->and($events->first()->expression)->toBe('0 3 * * 1');
 });

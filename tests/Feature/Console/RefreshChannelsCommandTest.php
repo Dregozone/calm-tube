@@ -7,6 +7,7 @@ use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 const OTHER_CHANNEL_ID = 'UCsecondchannelidabcdefg';
 
@@ -105,4 +106,13 @@ it('is scheduled to run hourly', function (): void {
 
     expect($events)->toHaveCount(1)
         ->and($events->first()->expression)->toBe('0 * * * *');
+});
+
+it('runs the nightly jobs together at 03:00, in order, with locks that expire', function () {
+    $events = collect(app(Schedule::class)->events());
+    $nightly = $events->filter(fn ($event) => str_starts_with($event->expression, '0 3 '));
+
+    expect($nightly->map(fn ($event) => Str::of($event->command)->after('artisan')->trim(" '\"")->before("'")->value())->values()->all())
+        ->toBe(['calm:enrich', 'calm:archive', 'calm:reading-list', 'calm:prune-runs', 'backup:email-db --verify'])
+        ->and($events->every(fn ($event) => $event->expiresAt <= 60))->toBeTrue();
 });
