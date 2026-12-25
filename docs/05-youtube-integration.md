@@ -449,6 +449,11 @@ error or a consent wall, is **unknown**: it neither raises nor clears the alarm,
 is tried again on the next refresh. Like every external call it goes through `Http`; tests
 turn it off globally in `tests/Pest.php` and back on in its own tests.
 
+**Private and deleted videos answer 200 too**, exactly like a Short (verified against live
+YouTube). So a wrong answer only raises the alarm once oEmbed confirms the video is still
+public. Otherwise the next newest video from the archive is asked about, up to three of each
+kind; if none can be confirmed, the result is unknown.
+
 ### Algorithm
 
 ```php

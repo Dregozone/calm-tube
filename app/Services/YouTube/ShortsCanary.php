@@ -2,8 +2,10 @@
 
 namespace App\Services\YouTube;
 
+use App\Exceptions\VideoLookupException;
 use App\Models\Video;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\Log;
@@ -20,6 +22,11 @@ use Illuminate\Support\Facades\Log;
  * A probe that cannot answer (no network, a consent wall) is unknown, not
  * wrong: it neither raises nor clears the alarm, and the check is tried again
  * on the next refresh.
+ *
+ * Nor is a wrong answer about a video that is no longer public: YouTube
+ * answers 200 for private and deleted videos too, exactly as for a Short. So
+ * a wrong answer only counts once oEmbed confirms the video is still there;
+ * otherwise the next video in the archive is asked about instead.
  */
 class ShortsCanary
 {
@@ -27,7 +34,15 @@ class ShortsCanary
 
     public const string FAILURE_KEY = 'calm-tube.shorts-canary.failure';
 
-    public function __construct(private readonly ShortsDetector $detector) {}
+    /**
+     * How many archived videos of each kind to try before giving up.
+     */
+    private const int CANDIDATES = 3;
+
+    public function __construct(
+        private readonly ShortsDetector $detector,
+        private readonly OEmbedClient $oEmbed,
+    ) {}
 
     public function isEnabled(): bool
     {
@@ -62,8 +77,12 @@ class ShortsCanary
         $answered = false;
         $unknown = false;
 
-        foreach ($this->knownVideos() as $videoId => $isShort) {
-            $answer = $this->detector->probe($videoId);
+        foreach ([[true, $this->knownShorts()], [false, $this->knownLongVideos()]] as [$isShort, $videoIds]) {
+            if ($videoIds === []) {
+                continue;
+            }
+
+            [$videoId, $answer] = $this->ask($videoIds, $isShort);
 
             if ($answer === null) {
                 $unknown = true;
@@ -123,41 +142,89 @@ class ShortsCanary
     }
 
     /**
-     * The configured videos, or else ones from the archive whose answer is
-     * certain.
+     * The first answer that means something, and the video it is about. A
+     * wrong answer about a video that is no longer public is passed over.
      *
-     * @return array<string, bool> video id => whether it is a Short
+     * @param  list<string>  $videoIds
+     * @return array{string|null, bool|null}
      */
-    private function knownVideos(): array
+    private function ask(array $videoIds, bool $isShort): array
     {
-        $short = $this->text(config('calm-tube.shorts.canary.short_video_id'))
-            ?? Video::query()
+        foreach ($videoIds as $videoId) {
+            $answer = $this->detector->probe($videoId);
+
+            if ($answer === null || $answer === $isShort || $this->isPublic($videoId)) {
+                return [$videoId, $answer];
+            }
+        }
+
+        return [null, null];
+    }
+
+    private function isPublic(string $videoId): bool
+    {
+        try {
+            $this->oEmbed->lookup($videoId);
+        } catch (VideoLookupException $exception) {
+            Log::channel('calm')->info('Shorts probe canary passed over a video it could not confirm is public', [
+                'video_id' => $videoId,
+                'reason' => $exception->getMessage(),
+            ]);
+
+            return false;
+        }
+
+        return true;
+    }
+
+    /**
+     * The configured Short, or else the newest from the archive that only the
+     * probe can have called one.
+     *
+     * @return list<string>
+     */
+    private function knownShorts(): array
+    {
+        $configured = $this->text(config('calm-tube.shorts.canary.short_video_id'));
+
+        return $configured !== null ? [$configured] : $this->newest(
+            Video::query()
                 ->where('is_short', true)
                 ->where('duration_seconds', '>', (int) config('calm-tube.shorts.fallback_max_seconds'))
                 ->where('duration_seconds', '<=', (int) config('calm-tube.shorts.probe_max_seconds'))
-                ->whereNull('unavailable_at')
-                ->latest('published_at')
-                ->value('youtube_video_id');
+        );
+    }
 
-        $long = $this->text(config('calm-tube.shorts.canary.long_video_id'))
-            ?? Video::query()
+    /**
+     * The configured long video, or else the newest from the archive too long
+     * to be a Short.
+     *
+     * @return list<string>
+     */
+    private function knownLongVideos(): array
+    {
+        $configured = $this->text(config('calm-tube.shorts.canary.long_video_id'));
+
+        return $configured !== null ? [$configured] : $this->newest(
+            Video::query()
                 ->where('is_short', false)
                 ->where('duration_seconds', '>', (int) config('calm-tube.shorts.probe_max_seconds'))
-                ->whereNull('unavailable_at')
-                ->latest('published_at')
-                ->value('youtube_video_id');
+        );
+    }
 
-        $known = [];
-
-        if (is_string($short)) {
-            $known[$short] = true;
-        }
-
-        if (is_string($long)) {
-            $known[$long] = false;
-        }
-
-        return $known;
+    /**
+     * @param  Builder<Video>  $videos
+     * @return list<string>
+     */
+    private function newest(Builder $videos): array
+    {
+        return array_values($videos
+            ->whereNull('unavailable_at')
+            ->latest('published_at')
+            ->limit(self::CANDIDATES)
+            ->get(['youtube_video_id'])
+            ->map(fn (Video $video): string => $video->youtube_video_id)
+            ->all());
     }
 
     private function text(mixed $value): ?string
