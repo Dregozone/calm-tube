@@ -3,7 +3,9 @@
 use App\Models\Video;
 use App\Services\YouTube\ShortsCanary;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
 
 beforeEach(function (): void {
     config()->set('calm-tube.shorts.canary.enabled', true);
@@ -18,13 +20,20 @@ function canary(): ShortsCanary
 
 /**
  * The probe answering each video: 200 for a Short, a redirect to the watch
- * page otherwise.
+ * page otherwise. Every video is public unless listed as private.
  *
  * @param  array<string, int>  $statuses
+ * @param  list<string>  $private
  */
-function fakeCanaryProbe(array $statuses): void
+function fakeCanaryProbe(array $statuses, array $private = []): void
 {
-    Http::fake(function (Request $request) use ($statuses) {
+    Http::fake(function (Request $request) use ($statuses, $private) {
+        if (str_contains($request->url(), '/oembed')) {
+            return Str::contains($request->url(), $private)
+                ? Http::response('Forbidden', 403)
+                : Http::response(['title' => 'A public video']);
+        }
+
         foreach ($statuses as $videoId => $status) {
             if (str_ends_with($request->url(), '/shorts/'.$videoId)) {
                 return Http::response('', $status, $status === 200 ? [] : ['Location' => 'https://www.youtube.com/watch?v='.$videoId]);
@@ -57,6 +66,27 @@ it('flags an ordinary video taken for a Short', function (): void {
         ->and(canary()->failure())->toContain('knownLong01');
 });
 
+it('does not blame the probe for a video that has gone private', function (): void {
+    // YouTube answers 200 for private and deleted videos, as it does for a Short.
+    fakeCanaryProbe(['knownShort1' => 200, 'knownLong01' => 200], private: ['knownLong01']);
+
+    expect(canary()->check())->toBeNull()
+        ->and(canary()->failure())->toBeNull();
+});
+
+it('asks about the next archived video when the newest has gone private, clearing a false alarm', function (): void {
+    config()->set('calm-tube.shorts.canary.long_video_id');
+    Cache::forever(ShortsCanary::FAILURE_KEY, 'the ordinary video goneLong001 was taken for a Short');
+
+    Video::factory()->create(['youtube_video_id' => 'goneLong001', 'is_short' => false, 'duration_seconds' => 1800, 'published_at' => now()]);
+    Video::factory()->create(['youtube_video_id' => 'liveLong001', 'is_short' => false, 'duration_seconds' => 1800, 'published_at' => now()->subDay()]);
+
+    fakeCanaryProbe(['knownShort1' => 200, 'goneLong001' => 200, 'liveLong001' => 303], private: ['goneLong001']);
+
+    expect(canary()->check())->toBeTrue()
+        ->and(canary()->failure())->toBeNull();
+});
+
 it('treats a network error as unknown, neither raising nor clearing the alarm', function (): void {
     fakeShortsProbeFailure();
 
@@ -71,6 +101,10 @@ it('keeps a failure through a check that cannot answer, and clears it once one p
     Http::fake(function (Request $request) use (&$answer) {
         if ($answer === 'offline') {
             return Http::failedConnection();
+        }
+
+        if (str_contains($request->url(), '/oembed')) {
+            return Http::response(['title' => 'A public video']);
         }
 
         $isShortUrl = str_ends_with($request->url(), '/shorts/knownShort1');
